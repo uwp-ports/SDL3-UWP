@@ -2,8 +2,6 @@
 
 ## Old systems
 
-WinRT, Windows Phone, and UWP are no longer supported.
-
 All desktop Windows versions, back to Windows XP, are still supported.
 
 ## LLVM and Intel C++ compiler support

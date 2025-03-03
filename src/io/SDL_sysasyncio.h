@@ -24,7 +24,7 @@
 #ifndef SDL_sysasyncio_h_
 #define SDL_sysasyncio_h_
 
-#if defined(SDL_PLATFORM_WINDOWS) && defined(NTDDI_WIN10_NI)
+#if defined(SDL_PLATFORM_WINDOWS) && !defined(SDL_PLATFORM_WINRT) && defined(NTDDI_WIN10_NI)
 #if WINAPI_FAMILY_PARTITION(WINAPI_PARTITION_APP) && NTDDI_VERSION >= NTDDI_WIN10_NI
 #define HAVE_IORINGAPI_H
 #endif

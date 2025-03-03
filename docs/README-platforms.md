@@ -27,6 +27,7 @@ SDL3 has been known to work on the following platforms at some point:
 - [visionOS](README-ios.md)
 - [Windows](README-windows.md) (XP and later)
 - [Windows GDK](README-gdk.md)
+- [Windows UWP](README-winrt.md)
 - [Xbox](README-gdk.md)
 
 Note that the SDL maintainers do not test on all these platforms; if a less-common system breaks, [please let us know](https://github.com/libsdl-org/SDL/issues/new) and send patches if you can.
@@ -43,8 +44,6 @@ All of these still work with [SDL2](/SDL2), which is an incompatible API, but an
 - Google Stadia
 - NaCL
 - OS/2
-- WinPhone
-- WinRT/UWP
 
 ## General notes for Unix platforms
 

@@ -393,7 +393,7 @@ cmake_dependent_option(SDL_STATIC "Build a static version of the library" ${SDL_
 option(SDL_TEST_LIBRARY   "Build the SDL3_test library" ON)
 
 dep_option(SDL_TESTS           "Build the test directory" ${SDL3_MAINPROJECT} SDL_TEST_LIBRARY OFF)
-dep_option(SDL_INSTALL_TESTS   "Install test-cases" OFF "SDL_INSTALL;NOT SDL_FRAMEWORK" OFF)
+dep_option(SDL_INSTALL_TESTS   "Install test-cases" OFF "SDL_INSTALL;NOT SDL_FRAMEWORK;NOT WINDOWS_STORE" OFF)
 dep_option(SDL_TESTS_LINK_SHARED "link tests to shared SDL library" "${SDL_SHARED}" "SDL_SHARED;SDL_STATIC" "${SDL_SHARED}")
 set(SDL_TESTS_TIMEOUT_MULTIPLIER "1" CACHE STRING "Timeout multiplier to account for really slow machines")
 
@@ -455,6 +455,10 @@ if(MSVC)
   endif()
 endif()
 
+if(WINDOWS_STORE AND NOT DEFINED CMAKE_VS_WINDOWS_TARGET_PLATFORM_MIN_VERSION)
+  set(CMAKE_VS_WINDOWS_TARGET_PLATFORM_MIN_VERSION "10.0.16299.0")
+endif()
+
 if(SDL_SHARED)
   add_library(SDL3-shared SHARED)
   add_library(SDL3::SDL3-shared ALIAS SDL3-shared)
@@ -510,6 +514,11 @@ if (LIBC_IS_GLIBC AND CMAKE_SIZEOF_VOID_P EQUAL 4)
   sdl_compile_definitions(PRIVATE "_FILE_OFFSET_BITS=64")
   # Enable 64-bit time_t on 32-bit glibc, so that time stamps remain correct beyond January 2038
   sdl_compile_definitions(PRIVATE "_TIME_BITS=64")
+endif()
+
+if(WINDOWS_STORE)
+  sdl_compile_definitions(PRIVATE "SDL_BUILDING_WINRT=1" "WINAPI_FAMILY=WINAPI_FAMILY_APP")
+  sdl_compile_options(PRIVATE "$<$<COMPILE_LANGUAGE:CXX>:/ZW>" "$<$<COMPILE_LANGUAGE:CXX>:-EHsc>")
 endif()
 
 check_linker_supports_version_file(HAVE_WL_VERSION_SCRIPT)
@@ -2177,13 +2186,25 @@ elseif(WINDOWS)
     #include <windows.h>
     int main(int argc, char **argv) { return 0; }" HAVE_WIN32_CC)
 
-  sdl_glob_sources(
-    "${SDL3_SOURCE_DIR}/src/core/windows/*.c"
-    "${SDL3_SOURCE_DIR}/src/core/windows/*.cpp"
-    "${SDL3_SOURCE_DIR}/src/core/windows/*.h"
-  )
-  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/main/windows/*.c")
-  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/io/windows/*.c")
+  if(WINDOWS_STORE)
+    sdl_glob_sources(
+      "${SDL3_SOURCE_DIR}/src/core/winrt/*.c"
+      "${SDL3_SOURCE_DIR}/src/core/winrt/*.cpp"
+      "${SDL3_SOURCE_DIR}/src/main/winrt/*.cpp"
+    )
+    sdl_sources(
+      "${SDL3_SOURCE_DIR}/src/core/windows/SDL_windows.c"
+      "${SDL3_SOURCE_DIR}/src/core/windows/SDL_windows.h"
+    )
+  else()
+    sdl_glob_sources(
+      "${SDL3_SOURCE_DIR}/src/core/windows/*.c"
+      "${SDL3_SOURCE_DIR}/src/core/windows/*.cpp"
+      "${SDL3_SOURCE_DIR}/src/core/windows/*.h"
+    )
+    sdl_glob_sources("${SDL3_SOURCE_DIR}/src/main/windows/*.c")
+    sdl_glob_sources("${SDL3_SOURCE_DIR}/src/io/windows/*.c")
+  endif()
 
   if(TARGET SDL3-shared AND MSVC AND NOT SDL_LIBC)
     # Prevent codegen that would use the VC runtime libraries.
@@ -2195,7 +2216,11 @@ elseif(WINDOWS)
     endif()
   endif()
 
-  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/misc/windows/*.c")
+  if(WINDOWS_STORE)
+    sdl_glob_sources("${SDL3_SOURCE_DIR}/src/misc/winrt/*.cpp")
+  else()
+    sdl_glob_sources("${SDL3_SOURCE_DIR}/src/misc/windows/*.c")
+  endif()
 
   set(HAVE_SDL_MISC TRUE)
 
@@ -2238,7 +2263,7 @@ elseif(WINDOWS)
       #include <dinput.h>
       int main(int argc, char **argv) { (void)argc; (void)argv; return 0; }" HAVE_DINPUT_H
     )
-    if(SDL_CPU_ARM32)  # !!! FIXME: this should probably check if we're !(x86 or x86-64) instead of arm.
+    if(WINDOWS_STORE OR SDL_CPU_ARM32)  # !!! FIXME: this should probably check if we're !(x86 or x86-64) instead of arm.
       set(HAVE_DINPUT_H 0)
     endif()
     check_include_file(dxgi.h HAVE_DXGI_H)
@@ -2298,7 +2323,7 @@ elseif(WINDOWS)
   )
 
   if(SDL_AUDIO)
-    if(HAVE_DSOUND_H)
+    if(HAVE_DSOUND_H AND NOT WINDOWS_STORE)
       set(SDL_AUDIO_DRIVER_DSOUND 1)
       sdl_glob_sources(
         "${SDL3_SOURCE_DIR}/src/audio/directsound/*.c"
@@ -2314,21 +2339,34 @@ elseif(WINDOWS)
         "${SDL3_SOURCE_DIR}/src/audio/wasapi/*.c"
         "${SDL3_SOURCE_DIR}/src/audio/wasapi/*.h"
       )
+      if(WINDOWS_STORE)
+        sdl_sources("${SDL3_SOURCE_DIR}/src/audio/wasapi/SDL_wasapi_winrt.cpp")
+      endif()
       set(HAVE_SDL_AUDIO TRUE)
     endif()
   endif()
 
   if(SDL_VIDEO)
-    set(SDL_VIDEO_DRIVER_WINDOWS 1)
-    sdl_glob_sources(
-      "${SDL3_SOURCE_DIR}/src/video/windows/*.c"
-      "${SDL3_SOURCE_DIR}/src/video/windows/*.cpp"
-      "${SDL3_SOURCE_DIR}/src/video/windows/*.h"
-    )
+    if(WINDOWS_STORE)
+      set(SDL_VIDEO_DRIVER_WINRT 1)
+      sdl_glob_sources(
+        "${SDL3_SOURCE_DIR}/src/video/winrt/*.c"
+        "${SDL3_SOURCE_DIR}/src/video/winrt/*.cpp"
+        "${SDL3_SOURCE_DIR}/src/render/direct3d11/*.cpp"
+      )
+      sdl_sources("${SDL3_SOURCE_DIR}/src/video/windows/SDL_windowsopengl.c")
+    else()
+      set(SDL_VIDEO_DRIVER_WINDOWS 1)
+      sdl_glob_sources(
+        "${SDL3_SOURCE_DIR}/src/video/windows/*.c"
+        "${SDL3_SOURCE_DIR}/src/video/windows/*.cpp"
+        "${SDL3_SOURCE_DIR}/src/video/windows/*.h"
+      )
+    endif()
 
     CheckOpenVR()
 
-    if(SDL_RENDER_D3D AND HAVE_D3D9_H)
+    if(SDL_RENDER_D3D AND HAVE_D3D9_H AND NOT WINDOWS_STORE)
       set(SDL_VIDEO_RENDER_D3D 1)
       set(HAVE_RENDER_D3D TRUE)
     endif()
@@ -2336,7 +2374,7 @@ elseif(WINDOWS)
       set(SDL_VIDEO_RENDER_D3D11 1)
       set(HAVE_RENDER_D3D11 TRUE)
     endif()
-    if(SDL_RENDER_D3D12 AND HAVE_DXGI1_6_H)
+    if(SDL_RENDER_D3D12 AND HAVE_DXGI1_6_H AND NOT WINDOWS_STORE)
       set(SDL_VIDEO_RENDER_D3D12 1)
       set(HAVE_RENDER_D3D12 TRUE)
     endif()
@@ -2346,22 +2384,32 @@ elseif(WINDOWS)
   set(SDL_THREAD_GENERIC_COND_SUFFIX 1)
   set(SDL_THREAD_GENERIC_RWLOCK_SUFFIX 1)
   set(SDL_THREAD_WINDOWS 1)
-  sdl_sources(
-    "${SDL3_SOURCE_DIR}/src/thread/generic/SDL_syscond.c"
-    "${SDL3_SOURCE_DIR}/src/thread/generic/SDL_syscond_c.h"
-    "${SDL3_SOURCE_DIR}/src/thread/generic/SDL_sysrwlock.c"
-    "${SDL3_SOURCE_DIR}/src/thread/generic/SDL_sysrwlock_c.h"
-    "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_syscond_cv.c"
-    "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_sysmutex.c"
-    "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_sysrwlock_srw.c"
-    "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_syssem.c"
-    "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_systhread.c"
-    "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_systls.c"
-  )
+  if(WINDOWS_STORE)
+    sdl_sources(
+      "${SDL3_SOURCE_DIR}/src/thread/stdcpp/SDL_syscond.cpp"
+      "${SDL3_SOURCE_DIR}/src/thread/stdcpp/SDL_sysmutex.cpp"
+      "${SDL3_SOURCE_DIR}/src/thread/stdcpp/SDL_sysrwlock.cpp"
+      "${SDL3_SOURCE_DIR}/src/thread/stdcpp/SDL_systhread.cpp"
+      "${SDL3_SOURCE_DIR}/src/thread/generic/SDL_syssem.c"
+    )
+  else()
+    sdl_sources(
+      "${SDL3_SOURCE_DIR}/src/thread/generic/SDL_syscond.c"
+      "${SDL3_SOURCE_DIR}/src/thread/generic/SDL_syscond_c.h"
+      "${SDL3_SOURCE_DIR}/src/thread/generic/SDL_sysrwlock.c"
+      "${SDL3_SOURCE_DIR}/src/thread/generic/SDL_sysrwlock_c.h"
+      "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_syscond_cv.c"
+      "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_sysmutex.c"
+      "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_sysrwlock_srw.c"
+      "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_syssem.c"
+      "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_systhread.c"
+      "${SDL3_SOURCE_DIR}/src/thread/windows/SDL_systls.c"
+    )
+  endif()
 
   set(HAVE_SDL_THREADS TRUE)
 
-  if(SDL_SENSOR AND HAVE_SENSORSAPI_H)
+  if(SDL_SENSOR AND HAVE_SENSORSAPI_H AND NOT WINDOWS_STORE)
     set(SDL_SENSOR_WINDOWS 1)
     set(HAVE_SDL_SENSORS TRUE)
     sdl_glob_sources(
@@ -2371,16 +2419,30 @@ elseif(WINDOWS)
   endif()
 
   if(SDL_POWER)
-    set(SDL_POWER_WINDOWS 1)
-    sdl_sources("${SDL3_SOURCE_DIR}/src/power/windows/SDL_syspower.c")
+    if(WINDOWS_STORE)
+      set(SDL_POWER_WINRT 1)
+      sdl_sources("${SDL3_SOURCE_DIR}/src/power/winrt/SDL_syspower.cpp")
+    else()
+      set(SDL_POWER_WINDOWS 1)
+      sdl_sources("${SDL3_SOURCE_DIR}/src/power/windows/SDL_syspower.c")
+    endif()
     set(HAVE_SDL_POWER TRUE)
   endif()
 
-  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/locale/windows/*.c")
+  if(WINDOWS_STORE)
+    sdl_glob_sources("${SDL3_SOURCE_DIR}/src/locale/winrt/*.c")
+  else()
+    sdl_glob_sources("${SDL3_SOURCE_DIR}/src/locale/windows/*.c")
+  endif()
   set(HAVE_SDL_LOCALE TRUE)
 
   set(SDL_FILESYSTEM_WINDOWS 1)
-  sdl_glob_sources("${SDL3_SOURCE_DIR}/src/filesystem/windows/*.c")
+  if(WINDOWS_STORE)
+    sdl_glob_sources("${SDL3_SOURCE_DIR}/src/filesystem/winrt/*.cpp")
+    sdl_sources("${SDL3_SOURCE_DIR}/src/filesystem/windows/SDL_sysfsops.c")
+  else()
+    sdl_glob_sources("${SDL3_SOURCE_DIR}/src/filesystem/windows/*.c")
+  endif()
   set(HAVE_SDL_FILESYSTEM TRUE)
 
   set(SDL_FSOPS_WINDOWS 1)
@@ -2388,15 +2450,28 @@ elseif(WINDOWS)
 
   set(SDL_STORAGE_GENERIC 1)
   sdl_glob_sources("${SDL3_SOURCE_DIR}/src/storage/generic/*.c")
-  set(SDL_STORAGE_STEAM 1)
-  sdl_glob_sources(
-    "${SDL3_SOURCE_DIR}/src/storage/steam/*.c"
-    "${SDL3_SOURCE_DIR}/src/storage/steam/*.h"
-  )
+  if(NOT WINDOWS_STORE)
+    set(SDL_STORAGE_STEAM 1)
+    sdl_glob_sources(
+      "${SDL3_SOURCE_DIR}/src/storage/steam/*.c"
+      "${SDL3_SOURCE_DIR}/src/storage/steam/*.h"
+    )
+  endif()
   set(HAVE_SDL_STORAGE 1)
 
   # Libraries for Win32 native and MinGW
-  sdl_link_dependency(base LIBS kernel32 user32 gdi32 winmm imm32 ole32 oleaut32 version uuid advapi32 setupapi shell32)
+  if(WINDOWS_STORE)
+    sdl_link_dependency(windows
+      LIBS
+        vccorlib$<$<CONFIG:Debug>:d>.lib
+        msvcrt$<$<CONFIG:Debug>:d>.lib
+      LINK_OPTIONS
+        /nodefaultlib:vccorlib$<$<CONFIG:Debug>:d>
+        /nodefaultlib:msvcrt$<$<CONFIG:Debug>:d>
+    )
+  else()
+    sdl_link_dependency(base LIBS kernel32 user32 gdi32 winmm imm32 ole32 oleaut32 version uuid advapi32 setupapi shell32)
+  endif()
 
   set(SDL_TIME_WINDOWS 1)
   sdl_glob_sources("${SDL3_SOURCE_DIR}/src/time/windows/*.c")
@@ -2410,27 +2485,29 @@ elseif(WINDOWS)
   sdl_glob_sources("${SDL3_SOURCE_DIR}/src/loadso/windows/*.c")
   set(HAVE_SDL_LOADSO TRUE)
 
-  sdl_glob_sources(
-    "${SDL3_SOURCE_DIR}/src/core/windows/*.c"
-    "${SDL3_SOURCE_DIR}/src/core/windows/*.h"
-  )
+  if(NOT WINDOWS_STORE)
+    sdl_glob_sources(
+      "${SDL3_SOURCE_DIR}/src/core/windows/*.c"
+      "${SDL3_SOURCE_DIR}/src/core/windows/*.h"
+    )
+  endif()
 
   if(SDL_VIDEO)
-    if(SDL_OPENGL)
+    if(SDL_OPENGL AND NOT WINDOWS_STORE)
       set(SDL_VIDEO_OPENGL 1)
       set(SDL_VIDEO_OPENGL_WGL 1)
       set(SDL_VIDEO_RENDER_OGL 1)
       set(HAVE_OPENGL TRUE)
     endif()
 
-    if(SDL_OPENGLES)
+    if(SDL_OPENGLES AND NOT WINDOWS_STORE)
       set(SDL_VIDEO_OPENGL_EGL 1)
       set(SDL_VIDEO_OPENGL_ES2 1)
       set(SDL_VIDEO_RENDER_OGL_ES2 1)
       set(HAVE_OPENGLES TRUE)
     endif()
 
-    if(SDL_VULKAN)
+    if(SDL_VULKAN AND NOT WINDOWS_STORE)
       set(SDL_VIDEO_VULKAN 1)
       set(HAVE_VULKAN TRUE)
       if(SDL_RENDER_VULKAN)
@@ -2440,12 +2517,14 @@ elseif(WINDOWS)
     endif()
   endif()
 
-  if(SDL_TRAY)
+  if(SDL_TRAY AND NOT WINDOWS_STORE)
     sdl_glob_sources("${SDL3_SOURCE_DIR}/src/tray/windows/*.c")
     set(HAVE_SDL_TRAY TRUE)
   endif()
 
-  if(SDL_HIDAPI)
+  if(WINDOWS_STORE)
+    set(SDL_HIDAPI_DISABLED 1)
+  elseif(SDL_HIDAPI)
     CheckHIDAPI()
   endif()
 
@@ -2455,19 +2534,21 @@ elseif(WINDOWS)
       "${SDL3_SOURCE_DIR}/src/joystick/windows/*.h"
     )
 
-    set(SDL_JOYSTICK_RAWINPUT 1)
+    if(NOT WINDOWS_STORE)
+      set(SDL_JOYSTICK_RAWINPUT 1)
+    endif()
     if(HAVE_DINPUT_H)
       set(SDL_JOYSTICK_DINPUT 1)
       sdl_link_dependency(joystick LIBS dinput8)
     endif()
-    if(HAVE_XINPUT_H)
+    if(HAVE_XINPUT_H AND NOT WINDOWS_STORE)
       set(SDL_JOYSTICK_XINPUT 1)
       set(HAVE_XINPUT TRUE)
     endif()
     if(HAVE_WINDOWS_GAMING_INPUT_H)
       set(SDL_JOYSTICK_WGI 1)
     endif()
-    if(HAVE_GAMEINPUT_H)
+    if(HAVE_GAMEINPUT_H AND NOT WINDOWS_STORE)
       sdl_glob_sources("${SDL3_SOURCE_DIR}/src/joystick/gdk/*.cpp")
       set(SDL_JOYSTICK_GAMEINPUT 1)
     endif()
@@ -2486,7 +2567,7 @@ elseif(WINDOWS)
   endif()
 
   if(SDL_CAMERA)
-    if(HAVE_MFAPI_H)
+    if(HAVE_MFAPI_H AND NOT WINDOWS_STORE)
       set(HAVE_CAMERA TRUE)
       set(SDL_CAMERA_DRIVER_MEDIAFOUNDATION 1)
       sdl_glob_sources("${SDL3_SOURCE_DIR}/src/camera/mediafoundation/*.c")
@@ -3457,7 +3538,7 @@ if (SDL_DIALOG)
   elseif(HAIKU)
     sdl_sources(${SDL3_SOURCE_DIR}/src/dialog/haiku/SDL_haikudialog.cc)
     set(HAVE_SDL_DIALOG TRUE)
-  elseif(WINDOWS)
+  elseif(WINDOWS AND NOT WINDOWS_STORE)
     sdl_sources(${SDL3_SOURCE_DIR}/src/dialog/windows/SDL_windowsdialog.c)
     set(HAVE_SDL_DIALOG TRUE)
   elseif(MACOS)
@@ -3471,7 +3552,7 @@ if(UNIX AND NOT APPLE AND NOT RISCOS AND NOT HAIKU)
 endif()
 
 sdl_sources("${SDL3_SOURCE_DIR}/src/process/SDL_process.c")
-if(WINDOWS)
+if(WINDOWS AND NOT WINDOWS_STORE)
   sdl_glob_sources(
     "${SDL3_SOURCE_DIR}/src/process/windows/*.c"
     "${SDL3_SOURCE_DIR}/src/process/windows/*.h"
@@ -3544,7 +3625,7 @@ endif()
 
 sdl_glob_sources(${SDL3_SOURCE_DIR}/src/tray/*.c)
 
-if(SDL_GPU)
+if(SDL_GPU AND NOT WINDOWS_STORE)
   if(HAVE_DXGI1_6_H)
     sdl_glob_sources(
       "${SDL3_SOURCE_DIR}/src/gpu/d3d12/*.c"
@@ -3968,7 +4049,7 @@ if(SDL_SHARED)
     )
   endif()
   if(NOT SDL_LIBC)
-    if(MSVC AND NOT MSVC_CLANG)
+    if(MSVC AND NOT MSVC_CLANG AND NOT WINDOWS_STORE)
       # Don't try to link with the default set of libraries.
       # Note: The clang toolset for Visual Studio does not support /NODEFAULTLIB.
       target_link_options(SDL3-shared PRIVATE "/NODEFAULTLIB")

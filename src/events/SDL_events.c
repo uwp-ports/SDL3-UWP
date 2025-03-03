@@ -46,6 +46,10 @@
 #include "../video/android/SDL_androidevents.h"
 #endif
 
+#ifdef SDL_PLATFORM_WINRT
+#include "../video/winrt/SDL_winrtevents_c.h"
+#endif
+
 #ifdef SDL_PLATFORM_UNIX
 #include "../tray/SDL_tray_utils.h"
 #endif
@@ -1519,6 +1523,9 @@ static void SDL_PumpEventsInternal(bool push_sentinel)
 #ifdef SDL_PLATFORM_ANDROID
     // Android event processing is independent of the video subsystem
     Android_PumpEvents(0);
+#elif defined(SDL_PLATFORM_WINRT)
+    // WinRT event processing is independent of the video subsystem
+    WINRT_PumpEvents();
 #else
     // Get events from the video subsystem
     SDL_VideoDevice *_this = SDL_GetVideoDevice();

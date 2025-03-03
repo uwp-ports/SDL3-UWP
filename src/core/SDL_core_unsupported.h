@@ -43,6 +43,14 @@ extern SDL_DECLSPEC void SDLCALL SDL_SetWindowsMessageHook(void *callback, void 
 extern SDL_DECLSPEC void SDLCALL SDL_UnregisterApp(void);
 #endif /* !SDL_PLATFORM_WINDOWS */
 
+#if !defined(SDL_PLATFORM_WINRT)
+typedef int SDL_WinRT_Path;
+typedef int SDL_WinRT_DeviceFamily;
+
+extern SDL_DECLSPEC const char * SDLCALL SDL_GetWinRTFSPath(SDL_WinRT_Path pathType);
+extern SDL_DECLSPEC SDL_WinRT_DeviceFamily SDLCALL SDL_GetWinRTDeviceFamily(void);
+#endif /* !SDL_PLATFORM_WINRT */
+
 #if !defined(SDL_PLATFORM_ANDROID)
 
 typedef void *SDL_RequestAndroidPermissionCallback;

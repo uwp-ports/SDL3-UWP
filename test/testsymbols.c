@@ -64,6 +64,11 @@ extern SDL_DECLSPEC void SDLCALL SDL_UnregisterApp(void);
 extern SDL_DECLSPEC void SDLCALL SDL_SetWindowsMessageHook(void);
 #endif
 
+#if !defined(SDL_PLATFORM_WINRT)
+extern SDL_DECLSPEC void SDLCALL SDL_GetWinRTDeviceFamily(void);
+extern SDL_DECLSPEC void SDLCALL SDL_GetWinRTFSPath(void);
+#endif
+
 extern SDL_DECLSPEC void SDLCALL JNI_OnLoad(void);
 
 static const struct {

@@ -85,6 +85,7 @@ typedef UxthemePreferredAppMode (WINAPI *SetPreferredAppMode_t)(UxthemePreferred
 typedef BOOL (WINAPI *SetWindowCompositionAttribute_t)(HWND, const WINDOWCOMPOSITIONATTRIBDATA *);
 typedef void (NTAPI *RtlGetVersion_t)(NT_OSVERSIONINFOW *);
 
+#ifndef SDL_PLATFORM_WINRT
 // Fake window to help with DirectInput events.
 HWND SDL_HelperWindow = NULL;
 static const TCHAR *SDL_HelperWindowClassName = TEXT("SDLHelperWindowInputCatcher");
@@ -156,6 +157,7 @@ void SDL_HelperWindowDestroy(void)
         SDL_HelperWindowClass = 0;
     }
 }
+#endif // !SDL_PLATFORM_WINRT
 
 // Sets an error message based on an HRESULT
 bool WIN_SetErrorFromHRESULT(const char *prefix, HRESULT hr)
@@ -194,7 +196,14 @@ WIN_CoInitialize(void)
 
        If you need multi-threaded mode, call CoInitializeEx() before SDL_Init()
     */
-#if defined(SDL_PLATFORM_XBOXONE) || defined(SDL_PLATFORM_XBOXSERIES)
+#ifdef SDL_PLATFORM_WINRT
+    /* DLudwig: On WinRT, it is assumed that COM was initialized in main().
+       CoInitializeEx is available (not CoInitialize though), however
+       on WinRT, main() is typically declared with the [MTAThread]
+       attribute, which, AFAIK, should initialize COM.
+    */
+    return S_OK;
+#elif defined(SDL_PLATFORM_XBOXONE) || defined(SDL_PLATFORM_XBOXSERIES)
     // On Xbox, there's no need to call CoInitializeEx (and it's not implemented)
     return S_OK;
 #else
@@ -215,7 +224,9 @@ WIN_CoInitialize(void)
 
 void WIN_CoUninitialize(void)
 {
+#ifndef SDL_PLATFORM_WINRT
     CoUninitialize();
+#endif
 }
 
 FARPROC WIN_LoadComBaseFunction(const char *name)
@@ -237,6 +248,9 @@ FARPROC WIN_LoadComBaseFunction(const char *name)
 HRESULT
 WIN_RoInitialize(void)
 {
+#ifdef SDL_PLATFORM_WINRT
+    return S_OK;
+#else
     typedef HRESULT(WINAPI * RoInitialize_t)(RO_INIT_TYPE initType);
     RoInitialize_t RoInitializeFunc = (RoInitialize_t)WIN_LoadComBaseFunction("RoInitialize");
     if (RoInitializeFunc) {
@@ -256,18 +270,21 @@ WIN_RoInitialize(void)
     } else {
         return E_NOINTERFACE;
     }
+#endif
 }
 
 void WIN_RoUninitialize(void)
 {
+#ifndef SDL_PLATFORM_WINRT
     typedef void(WINAPI * RoUninitialize_t)(void);
     RoUninitialize_t RoUninitializeFunc = (RoUninitialize_t)WIN_LoadComBaseFunction("RoUninitialize");
     if (RoUninitializeFunc) {
         RoUninitializeFunc();
     }
+#endif
 }
 
-#if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
+#if !defined(SDL_PLATFORM_WINRT) && !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
 static BOOL IsWindowsVersionOrGreater(WORD wMajorVersion, WORD wMinorVersion, WORD wServicePackMajor)
 {
     OSVERSIONINFOEXW osvi;
@@ -319,7 +336,7 @@ static BOOL IsWindowsBuildVersionAtLeast(DWORD dwBuildNumber)
 #endif
 
 // apply some static variables so we only call into the Win32 API once per process for each check.
-#if defined(SDL_PLATFORM_XBOXONE) || defined(SDL_PLATFORM_XBOXSERIES)
+#if defined(SDL_PLATFORM_WINRT) || defined(SDL_PLATFORM_XBOXONE) || defined(SDL_PLATFORM_XBOXSERIES)
     #define CHECKWINVER(notdesktop_platform_result, test) return (notdesktop_platform_result);
 #else
     #define CHECKWINVER(notdesktop_platform_result, test) \
@@ -500,7 +517,7 @@ bool WIN_WindowRectValid(const RECT *rect)
 
 void WIN_UpdateDarkModeForHWND(HWND hwnd)
 {
-#if !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
+#if !defined(SDL_PLATFORM_WINRT) && !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
     if (!IsWindowsBuildVersionAtLeast(17763)) {
         // Too old to support dark mode
         return;
@@ -554,7 +571,7 @@ void WIN_UpdateDarkModeForHWND(HWND hwnd)
 
 HICON WIN_CreateIconFromSurface(SDL_Surface *surface)
 {
-#if !(defined(SDL_PLATFORM_XBOXONE) || defined(SDL_PLATFORM_XBOXSERIES))
+#if !(defined(SDL_PLATFORM_WINRT) || defined(SDL_PLATFORM_XBOXONE) || defined(SDL_PLATFORM_XBOXSERIES))
     SDL_Surface *s = SDL_ConvertSurface(surface, SDL_PIXELFORMAT_ARGB8888);
     if (!s) {
         return NULL;
@@ -662,6 +679,7 @@ int WIN_WideCharToMultiByte(UINT CodePage, DWORD dwFlags, LPCWCH lpWideCharStr, 
     return WideCharToMultiByte(CodePage, dwFlags, lpWideCharStr, cchWideChar, lpMultiByteStr, cbMultiByte, lpDefaultChar, lpUsedDefaultChar);
 }
 
+#ifndef SDL_PLATFORM_WINRT
 const char *WIN_CheckDefaultArgcArgv(int *pargc, char ***pargv, void **pallocated)
 {
     // If the provided argv is valid, we pass it to the main function as-is, since it's probably what the user wants.
@@ -729,6 +747,7 @@ const char *WIN_CheckDefaultArgcArgv(int *pargc, char ***pargv, void **pallocate
 
     return NULL;  // no error string.
 }
+#endif // !SDL_PLATFORM_WINRT
 
 char *WIN_GetModulePath(HMODULE handle)
 {

@@ -95,6 +95,23 @@ void SDL_UnregisterApp(void)
 
 #endif /* !SDL_PLATFORM_WINDOWS */
 
+#if !defined(SDL_PLATFORM_WINRT)
+
+const char *SDL_GetWinRTFSPath(SDL_WinRT_Path pathType)
+{
+    (void)pathType;
+    SDL_Unsupported();
+    return NULL;
+}
+
+SDL_WinRT_DeviceFamily SDL_GetWinRTDeviceFamily(void)
+{
+    SDL_Unsupported();
+    return 0;
+}
+
+#endif /* !SDL_PLATFORM_WINRT */
+
 #ifndef SDL_PLATFORM_ANDROID
 
 void SDL_SendAndroidBackButton(void)

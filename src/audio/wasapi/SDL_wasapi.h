@@ -55,6 +55,15 @@ void WASAPI_DisconnectDevice(SDL_AudioDevice *device);  // don't hold the device
 typedef bool (*ManagementThreadTask)(void *userdata);
 bool WASAPI_ProxyToManagementThread(ManagementThreadTask task, void *userdata, bool *wait_until_complete);
 
+#ifdef SDL_PLATFORM_WINRT
+// WinRT implements these in SDL_wasapi_winrt.cpp.
+// Called from the WASAPI management thread.
+void WASAPI_PlatformDeinit(void);
+void WASAPI_EnumerateEndpoints(SDL_AudioDevice **default_playback, SDL_AudioDevice **default_recording);
+bool WASAPI_ActivateDevice(SDL_AudioDevice *device);
+void WASAPI_PlatformFreeDeviceHandle(SDL_AudioDevice *device);
+#endif
+
 #ifdef __cplusplus
 }
 #endif

@@ -16,6 +16,12 @@ else()
 endif()
 set(HAVE_EXAMPLES_LINK_SHARED "${SDL_EXAMPLES_LINK_SHARED}" PARENT_SCOPE)
 
+if(WINDOWS_STORE)
+    cmake_minimum_required(VERSION 3.19)
+    # CMP0112: Target file component generator expressions do not add target dependencies.
+    cmake_policy(SET CMP0112 NEW)
+endif()
+
 set(SDL_EXAMPLE_EXECUTABLES)
 
 if(CMAKE_RUNTIME_OUTPUT_DIRECTORY)
@@ -49,6 +55,13 @@ add_custom_target(copy-sdl-example-resources
     DEPENDS "${RESOURCE_FILES_BINDIR}"
 )
 
+if(WINDOWS_STORE)
+    add_library(sdl_example_main_callbacks_uwp OBJECT ${CMAKE_CURRENT_SOURCE_DIR}/../test/main.cpp)
+    target_link_libraries(sdl_example_main_callbacks_uwp PRIVATE SDL3::Headers)
+    target_compile_options(sdl_example_main_callbacks_uwp PRIVATE "/ZW")
+    target_compile_definitions(sdl_example_main_callbacks_uwp PRIVATE "SDL_MAIN_USE_CALLBACKS")
+endif()
+
 macro(add_sdl_example_executable TARGET)
     cmake_parse_arguments(AST "BUILD_DEPENDENT" "" "SOURCES;DATAFILES" ${ARGN})
     if(AST_UNPARSED_ARGUMENTS)
@@ -57,10 +70,31 @@ macro(add_sdl_example_executable TARGET)
     if(NOT AST_SOURCES)
         message(FATAL_ERROR "add_sdl_example_executable needs at least one source")
     endif()
+    set(EXTRA_SOURCES "")
+    if(WINDOWS_STORE)
+        set(uwp_bindir "${CMAKE_CURRENT_BINARY_DIR}/${TARGET}.dir")
+        if(NOT IS_DIRECTORY "${uwp_bindir}")
+            execute_process(COMMAND "${CMAKE_COMMAND}" -E make_directory "${uwp_bindir}")
+        endif()
+        file(GENERATE OUTPUT "${uwp_bindir}/${TARGET}.appxmanifest"
+            INPUT "${CMAKE_CURRENT_SOURCE_DIR}/../test/uwp/Package.appxmanifest.in"
+            TARGET "${TARGET}"
+        )
+        set_property(SOURCE "${uwp_bindir}/${TARGET}.appxmanifest" PROPERTY VS_DEPLOYMENT_CONTENT 1)
+
+        list(APPEND EXTRA_SOURCES
+            "$<TARGET_OBJECTS:sdl_example_main_callbacks_uwp>"
+            "${uwp_bindir}/${TARGET}.appxmanifest"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../test/uwp/logo-50x50.png"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../test/uwp/square-44x44.png"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../test/uwp/square-150x150.png"
+            "${CMAKE_CURRENT_SOURCE_DIR}/../test/uwp/splash-620x300.png"
+        )
+    endif()
     if(ANDROID)
         add_library(${TARGET} SHARED ${AST_SOURCES} ${AST_DATAFILES})
     else()
-        add_executable(${TARGET} ${AST_SOURCES} ${AST_DATAFILES})
+        add_executable(${TARGET} ${AST_SOURCES} ${AST_DATAFILES} ${EXTRA_SOURCES})
     endif()
     SDL_AddCommonCompilerFlags(${TARGET})
     target_link_libraries(${TARGET} PRIVATE SDL3::${sdl_name_component})
@@ -73,6 +107,16 @@ macro(add_sdl_example_executable TARGET)
                 COMMAND ${CMAKE_COMMAND} ARGS -E copy_if_different ${AST_DATAFILES} $<TARGET_FILE_DIR:${TARGET}>/sdl-${TARGET}
                 WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
             )
+        elseif(WINDOWS_STORE)
+            # MSVC does build the dependent targets (or POST_BUILD commands) when building an application
+            # after starting to debug. By copying the resources in a custom target, the files can be copied afterwards.
+            # FIXME: find out proper way to add assets to UWP package
+            add_custom_target(zzz-resources-copy-${TARGET}
+                COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${TARGET}>/AppX"
+                COMMAND ${CMAKE_COMMAND} -E copy_if_different ${AST_DATAFILES} "$<TARGET_FILE_DIR:${TARGET}>/AppX"
+                WORKING_DIRECTORY "${CMAKE_CURRENT_SOURCE_DIR}"
+            )
+            add_dependencies(${TARGET} zzz-resources-copy-${TARGET})
         elseif(NOT APPLE AND NOT N3DS)
             add_dependencies(${TARGET} copy-sdl-example-resources)
         endif()
@@ -123,6 +167,18 @@ macro(add_sdl_example_executable TARGET)
         string(MD5 TARGET_MD5 "${TARGET}")
         string(SUBSTRING "${TARGET_MD5}" 0 8 TARGET_MD5_8)
         target_link_options(${TARGET} PRIVATE "SHELL:-s UID3=0x${TARGET_MD5_8}")
+    endif()
+
+    if(WINDOWS_STORE)
+        target_compile_definitions(${TARGET} PRIVATE "SDL_MAIN_NOIMPL")
+        set_property(TARGET ${TARGET} PROPERTY WIN32_EXECUTABLE TRUE)
+        set_property(TARGET ${TARGET} PROPERTY RUNTIME_OUTPUT_DIRECTORY "${uwp_bindir}")
+        target_link_options(${TARGET} PRIVATE
+            -nodefaultlib:vccorlib$<$<CONFIG:Debug>:d>
+            -nodefaultlib:msvcrt$<$<CONFIG:Debug>:d>
+            vccorlib$<$<CONFIG:Debug>:d>.lib
+            msvcrt$<$<CONFIG:Debug>:d>.lib
+        )
     endif()
 endmacro()
 

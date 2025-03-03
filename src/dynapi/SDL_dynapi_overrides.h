@@ -1297,3 +1297,5 @@
 #define SDL_LoadSurface_IO SDL_LoadSurface_IO_REAL
 #define SDL_LoadSurface SDL_LoadSurface_REAL
 #define SDL_SetWindowFillDocument SDL_SetWindowFillDocument_REAL
+#define SDL_GetWinRTDeviceFamily SDL_GetWinRTDeviceFamily_REAL
+#define SDL_GetWinRTFSPath SDL_GetWinRTFSPath_REAL

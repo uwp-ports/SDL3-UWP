@@ -35,7 +35,15 @@ SDL_SharedObject *SDL_LoadObject(const char *sofile)
     }
 
     LPWSTR wstr = WIN_UTF8ToStringW(sofile);
+#ifdef SDL_PLATFORM_WINRT
+    /* WinRT only publicly supports LoadPackagedLibrary() for loading .dll
+       files.  LoadLibrary() is a private API, and not available for apps
+       (that can be published to MS' Windows Store.)
+    */
+    HMODULE handle = LoadPackagedLibrary(wstr, 0);
+#else
     HMODULE handle = LoadLibraryW(wstr);
+#endif
     SDL_free(wstr);
 
     // Generate an error message if all loads failed

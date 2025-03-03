@@ -1,17 +1,13 @@
+# SDL3-UWP
 
-Simple DirectMedia Layer (SDL for short) is a cross-platform library
-designed to make it easy to write multi-media software, such as games
-and emulators.
+This is a fork of SDL3 that restores and maintains UWP support for Windows and Xbox consoles.
 
-You can find the latest release and additional information at:
-https://www.libsdl.org/
+Simple DirectMedia Layer (SDL) is a cross-platform library designed to make it easy to write multimedia software, such as games and emulators.
 
-Installation instructions and a quick introduction is available in
-[INSTALL.md](INSTALL.md)
+The latest UWP builds are available on the [Releases](https://github.com/XboxEmulationHub/SDL3-UWP/releases) page.
 
-This library is distributed under the terms of the zlib license,
-available in [LICENSE.txt](LICENSE.txt).
+For more information about SDL, visit https://www.libsdl.org/.
 
-Enjoy!
+Installation instructions are available in [INSTALL.md](INSTALL.md).
 
-Sam Lantinga (slouken@libsdl.org)
+This library is distributed under the terms of the zlib license, available in [LICENSE.txt](LICENSE.txt).

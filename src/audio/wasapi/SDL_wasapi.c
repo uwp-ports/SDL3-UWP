@@ -23,7 +23,9 @@
 #ifdef SDL_AUDIO_DRIVER_WASAPI
 
 #include "../../core/windows/SDL_windows.h"
+#ifndef SDL_PLATFORM_WINRT
 #include "../../core/windows/SDL_immdevice.h"
+#endif
 #include "../../thread/SDL_systhread.h"
 #include "../SDL_sysaudio.h"
 
@@ -185,6 +187,7 @@ bool WASAPI_ProxyToManagementThread(ManagementThreadTask task, void *userdata, b
 }
 
 
+#ifndef SDL_PLATFORM_WINRT
 static void AudioDeviceDisconnected(SDL_AudioDevice *device)
 {
     WASAPI_DisconnectDevice(device);
@@ -206,13 +209,18 @@ static void DefaultAudioDeviceChanged(SDL_AudioDevice *new_default_device)
         WASAPI_ProxyToManagementThread(mgmtthrtask_DefaultAudioDeviceChanged, new_default_device, NULL);
     }
 }
+#endif // !SDL_PLATFORM_WINRT
 
 static void StopWasapiHotplug(void)
 {
+#ifdef SDL_PLATFORM_WINRT
+    WASAPI_PlatformDeinit();
+#else
     if (immdevice_initialized) {
         SDL_IMMDevice_Quit();
         immdevice_initialized = false;
     }
+#endif
 }
 
 static void Deinit(void)
@@ -232,10 +240,13 @@ static void Deinit(void)
 
 static bool ManagementThreadPrepare(void)
 {
-    const SDL_IMMDevice_callbacks callbacks = { AudioDeviceDisconnected, DefaultAudioDeviceChanged };
     if (FAILED(WIN_CoInitialize())) {
         return SDL_SetError("CoInitialize() failed");
-    } else if (!SDL_IMMDevice_Init(&callbacks)) {
+    }
+
+#ifndef SDL_PLATFORM_WINRT // WinRT has no IMMDevice or avrt.dll; WASAPI_EnumerateEndpoints() sets up device notifications there.
+    const SDL_IMMDevice_callbacks callbacks = { AudioDeviceDisconnected, DefaultAudioDeviceChanged };
+    if (!SDL_IMMDevice_Init(&callbacks)) {
         return false; // Error string is set by SDL_IMMDevice_Init
     }
 
@@ -246,6 +257,7 @@ static bool ManagementThreadPrepare(void)
         pAvSetMmThreadCharacteristicsW = (pfnAvSetMmThreadCharacteristicsW)GetProcAddress(libavrt, "AvSetMmThreadCharacteristicsW");
         pAvRevertMmThreadCharacteristics = (pfnAvRevertMmThreadCharacteristics)GetProcAddress(libavrt, "AvRevertMmThreadCharacteristics");
     }
+#endif
 
     ManagementThreadLock = SDL_CreateMutex();
     if (!ManagementThreadLock) {
@@ -346,7 +358,11 @@ typedef struct
 static bool mgmtthrtask_DetectDevices(void *userdata)
 {
     mgmtthrtask_DetectDevicesData *data = (mgmtthrtask_DetectDevicesData *)userdata;
+#ifdef SDL_PLATFORM_WINRT
+    WASAPI_EnumerateEndpoints(data->default_playback, data->default_recording);
+#else
     SDL_IMMDevice_EnumerateEndpoints(data->default_playback, data->default_recording, SDL_AUDIO_F32, supports_recording_on_playback_devices);
+#endif
     return true;
 }
 
@@ -457,6 +473,11 @@ static bool mgmtthrtask_ActivateDevice(void *userdata)
 {
     SDL_AudioDevice *device = (SDL_AudioDevice *) userdata;
 
+#ifdef SDL_PLATFORM_WINRT
+    if (!WASAPI_ActivateDevice(device)) {
+        return false;
+    }
+#else
     IMMDevice *immdevice = NULL;
     if (!SDL_IMMDevice_Get(device, &immdevice, device->recording)) {
         device->hidden->client = NULL;
@@ -473,6 +494,7 @@ static bool mgmtthrtask_ActivateDevice(void *userdata)
         SDL_assert(device->hidden->client == NULL);
         return WIN_SetErrorFromHRESULT("WASAPI can't activate audio endpoint", ret);
     }
+#endif
 
     SDL_assert(device->hidden->client != NULL);
     if (!WASAPI_PrepDevice(device)) { // not async, fire it right away.
@@ -955,7 +977,11 @@ static void WASAPI_ThreadDeinit(SDL_AudioDevice *device)
 
 static bool mgmtthrtask_FreeDeviceHandle(void *userdata)
 {
+#ifdef SDL_PLATFORM_WINRT
+    WASAPI_PlatformFreeDeviceHandle((SDL_AudioDevice *) userdata);
+#else
     SDL_IMMDevice_FreeDeviceHandle((SDL_AudioDevice *) userdata);
+#endif
     return true;
 }
 

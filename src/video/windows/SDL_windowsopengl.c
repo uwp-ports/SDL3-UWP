@@ -20,9 +20,15 @@
 */
 #include "SDL_internal.h"
 
-#ifdef SDL_VIDEO_DRIVER_WINDOWS
+#if defined(SDL_VIDEO_DRIVER_WINDOWS) || defined(SDL_VIDEO_DRIVER_WINRT)
 
+#ifdef SDL_PLATFORM_WINRT
+#include "../../core/windows/SDL_windows.h"
+#include "../winrt/SDL_winrtvideo_cpp.h"
+#include "SDL_windowsopengl.h"
+#else
 #include "SDL_windowsvideo.h"
+#endif
 #include "SDL_windowsopengles.h"
 #include "../../SDL_hints_c.h"
 
@@ -424,13 +430,19 @@ void WIN_GL_InitExtensions(SDL_VideoDevice *_this)
         return;
     }
 
+#ifdef SDL_PLATFORM_WINRT
+    hwnd = WINRT_GetCoreWindowHandle();
+#else
     hwnd =
         CreateWindow(SDL_Appname, SDL_Appname, (WS_POPUP | WS_DISABLED), 0, 0,
                      10, 10, NULL, NULL, SDL_Instance, NULL);
+#endif
     if (!hwnd) {
         return;
     }
+#ifndef SDL_PLATFORM_WINRT
     WIN_PumpEventsForHWND(_this, hwnd);
+#endif
 
     hdc = GetDC(hwnd);
 
@@ -527,8 +539,10 @@ void WIN_GL_InitExtensions(SDL_VideoDevice *_this)
     _this->gl_data->wglMakeCurrent(hdc, NULL);
     _this->gl_data->wglDeleteContext(hglrc);
     ReleaseDC(hwnd, hdc);
+#ifndef SDL_PLATFORM_WINRT
     DestroyWindow(hwnd);
     WIN_PumpEventsForHWND(_this, hwnd);
+#endif
 }
 
 static int WIN_GL_ChoosePixelFormatARB(SDL_VideoDevice *_this, int *iAttribs, float *fAttribs)
@@ -540,10 +554,14 @@ static int WIN_GL_ChoosePixelFormatARB(SDL_VideoDevice *_this, int *iAttribs, fl
     int pixel_format = 0;
     unsigned int matching;
 
+#ifdef SDL_PLATFORM_WINRT
+    hwnd = WINRT_GetCoreWindowHandle();
+#else
     hwnd =
         CreateWindow(SDL_Appname, SDL_Appname, (WS_POPUP | WS_DISABLED), 0, 0,
                      10, 10, NULL, NULL, SDL_Instance, NULL);
     WIN_PumpEventsForHWND(_this, hwnd);
+#endif
 
     hdc = GetDC(hwnd);
 
@@ -573,8 +591,10 @@ static int WIN_GL_ChoosePixelFormatARB(SDL_VideoDevice *_this, int *iAttribs, fl
         _this->gl_data->wglDeleteContext(hglrc);
     }
     ReleaseDC(hwnd, hdc);
+#ifndef SDL_PLATFORM_WINRT
     DestroyWindow(hwnd);
     WIN_PumpEventsForHWND(_this, hwnd);
+#endif
 
     return pixel_format;
 }
@@ -935,4 +955,4 @@ bool WIN_GL_DestroyContext(SDL_VideoDevice *_this, SDL_GLContext context)
 
 #endif // SDL_VIDEO_OPENGL_WGL
 
-#endif // SDL_VIDEO_DRIVER_WINDOWS
+#endif // SDL_VIDEO_DRIVER_WINDOWS || SDL_VIDEO_DRIVER_WINRT
