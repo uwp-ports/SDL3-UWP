@@ -87,6 +87,7 @@ ref class SDL_WinRTApp sealed : public Windows::ApplicationModel::Core::IFramewo
   private:
     bool m_windowClosed;
     bool m_windowVisible;
+    Platform::String ^ m_launchOnExit;
 };
 
 extern SDL_WinRTApp ^ SDL_WinRTGlobalApp;

@@ -4765,6 +4765,9 @@ extern "C" {
  * event's Handled property alone. (By default, the OS sets this property to
  * 'false', to note.)
  *
+ * On Xbox, the B button sends a back-button event and the app is suspended
+ * if the event is not handled, so this hint defaults to "1" there.
+ *
  * SDL apps can either set SDL_HINT_WINRT_HANDLE_BACK_BUTTON well before a
  * back button is pressed, or can set it in direct-response to a back button
  * being pressed.

@@ -155,7 +155,8 @@ static void WINRT_ProcessWindowSizeChange() // TODO: Pass an SDL_Window-identify
 }
 
 SDL_WinRTApp::SDL_WinRTApp() : m_windowClosed(false),
-                               m_windowVisible(true)
+                               m_windowVisible(true),
+                               m_launchOnExit("")
 {
 }
 
@@ -342,6 +343,18 @@ void SDL_WinRTApp::Run()
         WINRT_SDLAppEntryPoint(argc, argv);
         SDL_free(argv[0]);
         SDL_free(argv);
+    }
+
+    // Return to the frontend that launched us (e.g. RetroPass), if it asked for that.
+    if (!m_launchOnExit->IsEmpty()) {
+        auto operation = Launcher::LaunchUriAsync(ref new Uri(m_launchOnExit));
+        operation->Completed = ref new AsyncOperationCompletedHandler<bool>(
+            [](IAsyncOperation<bool> ^, AsyncStatus) {
+                CoreApplication::Exit();
+            });
+
+        // Continue processing events until the URI launch completes.
+        CoreWindow::GetForCurrentThread()->Dispatcher->ProcessEvents(CoreProcessEventsOption::ProcessUntilQuit);
     }
 }
 
@@ -570,6 +583,16 @@ void SDL_WinRTApp::OnWindowClosed(CoreWindow ^ sender, CoreWindowEventArgs ^ arg
 void SDL_WinRTApp::OnAppActivated(CoreApplicationView ^ applicationView, IActivatedEventArgs ^ args)
 {
     CoreWindow::GetForCurrentThread()->Activate();
+
+    if (args->Kind == ActivationKind::Protocol) {
+        auto query = safe_cast<ProtocolActivatedEventArgs ^>(args)->Uri->QueryParsed;
+        for (unsigned int i = 0; i < query->Size; ++i) {
+            auto entry = query->GetAt(i);
+            if (entry->Name == L"launchOnExit") {
+                m_launchOnExit = entry->Value;
+            }
+        }
+    }
 }
 
 void SDL_WinRTApp::OnSuspending(Platform::Object ^ sender, SuspendingEventArgs ^ args)
@@ -720,7 +743,9 @@ static void WINRT_OnBackButtonPressed(BackButtonEventArgs ^ args)
     SDL_SendKeyboardKey(0, SDL_GLOBAL_KEYBOARD_ID, 0, SDL_SCANCODE_AC_BACK, true);
     SDL_SendKeyboardKey(0, SDL_GLOBAL_KEYBOARD_ID, 0, SDL_SCANCODE_AC_BACK, false);
 
-    if (SDL_GetHintBoolean(SDL_HINT_WINRT_HANDLE_BACK_BUTTON, false)) {
+    // On Xbox the B button sends a back request, which suspends the app if it isn't handled.
+    const bool handle_default = (SDL_GetWinRTDeviceFamily() == SDL_WINRT_DEVICEFAMILY_XBOX);
+    if (SDL_GetHintBoolean(SDL_HINT_WINRT_HANDLE_BACK_BUTTON, handle_default)) {
         args->Handled = true;
     }
 }
