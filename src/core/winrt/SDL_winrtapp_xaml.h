@@ -28,4 +28,13 @@ extern bool WINRT_XAMLWasEnabled;
 extern bool SDL_WinRTInitXAMLApp(int (*mainFunction)(int, char **), void *backgroundPanelAsIInspectable);
 #endif // ifdef __cplusplus
 
+// Returns the ISwapChainBackgroundPanelNative set during XAML app init, or NULL.
+#ifdef __cplusplus
+extern "C" {
+#endif
+void *WINRT_GetSwapChainBackgroundPanelNative(void);
+#ifdef __cplusplus
+}
+#endif
+
 #endif // SDL_winrtapp_xaml_h_

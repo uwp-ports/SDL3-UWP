@@ -587,6 +587,10 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
     }
     SDL_SetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WINRT_WINDOW_POINTER, reinterpret_cast<IInspectable *>(data->coreWindow.Get()));
 
+    if (WINRT_XAMLWasEnabled) {
+        SDL_SetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WINRT_SWAPCHAIN_BACKGROUND_PANEL_POINTER, WINRT_GetSwapChainBackgroundPanelNative());
+    }
+
     // Make note of the requested window flags, before they start getting changed.
     const SDL_WindowFlags requestedFlags = window->flags;
 

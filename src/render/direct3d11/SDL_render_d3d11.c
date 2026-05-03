@@ -51,8 +51,6 @@
 
 #if WINAPI_FAMILY == WINAPI_FAMILY_APP
 #include <windows.ui.xaml.media.dxinterop.h>
-// TODO, WinRT, XAML: get the ISwapChainBackgroundPanelNative from something other than a global var
-extern ISwapChainBackgroundPanelNative *WINRT_GlobalSwapChainBackgroundPanelNative;
 #endif // WINAPI_FAMILY == WINAPI_FAMILY_APP
 
 #endif // SDL_PLATFORM_WINRT
@@ -884,7 +882,8 @@ static HRESULT D3D11_CreateSwapChain(SDL_Renderer *renderer, int w, int h)
     D3D11_RenderData *data = (D3D11_RenderData *)renderer->internal;
 #ifdef SDL_PLATFORM_WINRT
     IUnknown *coreWindow = D3D11_GetCoreWindowFromSDLRenderer(renderer);
-    const BOOL usingXAML = (!coreWindow);
+    ISwapChainBackgroundPanelNative *panel = (ISwapChainBackgroundPanelNative *)SDL_GetPointerProperty(SDL_GetWindowProperties(renderer->window), SDL_PROP_WINDOW_WINRT_SWAPCHAIN_BACKGROUND_PANEL_POINTER, NULL);
+    const BOOL usingXAML = (panel != NULL);
 #else
     IUnknown *coreWindow = NULL;
     const BOOL usingXAML = FALSE;
@@ -959,7 +958,7 @@ static HRESULT D3D11_CreateSwapChain(SDL_Renderer *renderer, int w, int h)
         }
 
 #if WINAPI_FAMILY == WINAPI_FAMILY_APP
-        result = ISwapChainBackgroundPanelNative_SetSwapChain(WINRT_GlobalSwapChainBackgroundPanelNative, (IDXGISwapChain *)data->swapChain);
+        result = ISwapChainBackgroundPanelNative_SetSwapChain(panel, (IDXGISwapChain *)data->swapChain);
         if (FAILED(result)) {
             WIN_SetErrorFromHRESULT("ISwapChainBackgroundPanelNative::SetSwapChain", result);
             goto done;

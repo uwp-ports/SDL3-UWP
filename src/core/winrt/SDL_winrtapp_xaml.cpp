@@ -38,9 +38,19 @@
 bool WINRT_XAMLWasEnabled = false;
 
 #if WINAPI_FAMILY == WINAPI_FAMILY_APP
-extern "C" ISwapChainBackgroundPanelNative *WINRT_GlobalSwapChainBackgroundPanelNative = NULL;
+static ISwapChainBackgroundPanelNative *WINRT_SwapChainBackgroundPanelNative = NULL;
 static Windows::Foundation::EventRegistrationToken WINRT_XAMLAppEventToken;
 #endif
+
+extern "C" void *
+WINRT_GetSwapChainBackgroundPanelNative(void)
+{
+#if WINAPI_FAMILY == WINAPI_FAMILY_APP
+    return WINRT_SwapChainBackgroundPanelNative;
+#else
+    return NULL;
+#endif
+}
 
 /*
  * Input event handlers (XAML)
@@ -118,7 +128,7 @@ bool SDL_WinRTInitXAMLApp(int (*mainFunction)(int, char **), void *backgroundPan
 
     // Setup for rendering:
     IInspectable *panelInspectable = (IInspectable *)reinterpret_cast<IInspectable *>(swapChainBackgroundPanel);
-    panelInspectable->QueryInterface(__uuidof(ISwapChainBackgroundPanelNative), (void **)&WINRT_GlobalSwapChainBackgroundPanelNative);
+    panelInspectable->QueryInterface(__uuidof(ISwapChainBackgroundPanelNative), (void **)&WINRT_SwapChainBackgroundPanelNative);
 
     WINRT_XAMLAppEventToken = CompositionTarget::Rendering::add(ref new EventHandler<Object ^>(WINRT_OnRenderViaXAML));
 
