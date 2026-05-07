@@ -205,9 +205,7 @@
 
 /* Enable appropriate renderer(s) */
 #define SDL_VIDEO_RENDER_D3D11  1
-
-/* Disable D3D12 as it's not implemented for WinRT */
-/* #undef SDL_VIDEO_RENDER_D3D12 */
+#define SDL_VIDEO_RENDER_D3D12  1
 
 #define SDL_VIDEO_OPENGL     1
 #define SDL_VIDEO_RENDER_OGL 1
