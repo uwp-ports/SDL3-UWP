@@ -37,6 +37,9 @@
     <Filter Include="main\winrt">
       <UniqueIdentifier>{00006680a11742e2b280c6453be80000}</UniqueIdentifier>
     </Filter>
+    <Filter Include="dialog\winrt">
+      <UniqueIdentifier>{77015944-34d7-43ca-962b-c894deb2dd5e}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="..\..\include\SDL3\SDL_begin_code.h">
@@ -564,8 +567,11 @@
     <ClCompile Include="..\..\src\dialog\SDL_dialog_utils.c">
       <Filter>dialog</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\dialog\dummy\SDL_dummydialog.c">
-      <Filter>dialog</Filter>
+    <ClCompile Include="..\..\src\dialog\winrt\SDL_winrtdialog.c">
+      <Filter>dialog\winrt</Filter>
+    </ClCompile>
+    <ClCompile Include="..\..\src\dialog\winrt\SDL_winrt_pickers.cpp">
+      <Filter>dialog\winrt</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\dynapi\SDL_dynapi.c">
       <Filter>Source Files</Filter>

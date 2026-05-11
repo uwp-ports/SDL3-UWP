@@ -224,9 +224,6 @@
 /* Enable various process implementations */
 #define SDL_PROCESS_DUMMY 1
 
-/* Enable dialog subsystem */
-#define SDL_DIALOG_DUMMY 1
-
 /* Enable tray subsystem */
 #define SDL_TRAY_DUMMY 1
 
