@@ -79,6 +79,8 @@ HWND WINRT_GetCoreWindowHandle(void);
 #endif
 #ifdef __cplusplus_winrt
 extern "C" SDL_WindowFlags WINRT_DetectWindowFlags(SDL_Window *window); // detects flags w/o applying them
+extern "C" bool WINRT_TVOutputSizeOverridesActive(void);
+extern "C" void WINRT_TVOutputOverrideGetWindowSize(int *w, int *h);
 #endif
 
 // Display mode internals

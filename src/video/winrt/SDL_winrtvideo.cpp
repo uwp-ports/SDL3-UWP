@@ -38,6 +38,8 @@
 #include <dxgi1_2.h>
 #include <windows.graphics.display.h>
 #include <windows.system.display.h>
+#include <windows.graphics.display.core.h>
+#include <gamingdeviceinformation.h>
 using namespace Windows::ApplicationModel::Core;
 using namespace Windows::Foundation;
 using namespace Windows::Graphics::Display;
@@ -85,6 +87,126 @@ extern bool WINRT_SuspendScreenSaver(SDL_VideoDevice *_this);
 // SDL-internal globals:
 SDL_Window *WINRT_GlobalSDLWindow = NULL;
 
+static int WINRT_CachedOutputWidth;
+static int WINRT_CachedOutputHeight;
+static bool WINRT_CachedOutputValid;
+
+static void WINRT_GetGamingDeviceMaxResolution(Uint32 *max_w, Uint32 *max_h)
+{
+    GAMING_DEVICE_MODEL_INFORMATION info;
+    SDL_zero(info);
+    if (FAILED(GetGamingDeviceModelInformation(&info))) {
+        *max_w = 1920;
+        *max_h = 1080;
+        return;
+    }
+    if (info.vendorId != GAMING_DEVICE_VENDOR_ID_MICROSOFT) {
+        *max_w = 3840;
+        *max_h = 2160;
+        return;
+    }
+
+    *max_w = 1920;
+    *max_h = 1080;
+    switch (info.deviceId) {
+    case GAMING_DEVICE_DEVICE_ID_XBOX_ONE:
+    case GAMING_DEVICE_DEVICE_ID_XBOX_ONE_S:
+        break;
+    // Xbox Series S supports 4K output, but creating a 4K swap chain crashes the app.
+    case GAMING_DEVICE_DEVICE_ID_XBOX_SERIES_S:
+        *max_w = 2560;
+        *max_h = 1440;
+        break;
+    case GAMING_DEVICE_DEVICE_ID_XBOX_ONE_X:
+    case GAMING_DEVICE_DEVICE_ID_XBOX_ONE_X_DEVKIT:
+    case GAMING_DEVICE_DEVICE_ID_XBOX_SERIES_X:
+    case GAMING_DEVICE_DEVICE_ID_XBOX_SERIES_X_DEVKIT:
+        *max_w = 3840;
+        *max_h = 2160;
+        break;
+    default:
+        break;
+    }
+}
+
+static void WINRT_ResolveOutputSize(void)
+{
+    WINRT_CachedOutputValid = false;
+
+    if (SDL_GetWinRTDeviceFamily() != SDL_WINRT_DEVICEFAMILY_XBOX) {
+        return;
+    }
+
+    Uint32 max_w = 1920;
+    Uint32 max_h = 1080;
+    WINRT_GetGamingDeviceMaxResolution(&max_w, &max_h);
+
+    Uint32 display_w = 0;
+    Uint32 display_h = 0;
+
+    try {
+        Windows::Graphics::Display::Core::HdmiDisplayInformation ^ hdi =
+            Windows::Graphics::Display::Core::HdmiDisplayInformation::GetForCurrentView();
+        if (hdi != nullptr) {
+            Windows::Graphics::Display::Core::HdmiDisplayMode ^ mode = hdi->GetCurrentDisplayMode();
+            if (mode != nullptr) {
+                display_w = (Uint32)mode->ResolutionWidthInRawPixels;
+                display_h = (Uint32)mode->ResolutionHeightInRawPixels;
+            }
+        }
+    } catch (...) {
+    }
+
+    if (display_w > 0 && display_h > 0) {
+        WINRT_CachedOutputWidth = (int)SDL_min(display_w, max_w);
+        WINRT_CachedOutputHeight = (int)SDL_min(display_h, max_h);
+        SDL_LogDebug(SDL_LOG_CATEGORY_VIDEO, "WinRT: Using display resolution: %dx%d", WINRT_CachedOutputWidth, WINRT_CachedOutputHeight);
+    } else {
+        WINRT_CachedOutputWidth = (int)max_w;
+        WINRT_CachedOutputHeight = (int)max_h;
+        SDL_LogDebug(SDL_LOG_CATEGORY_VIDEO, "WinRT: Using device maximum resolution: %dx%d", WINRT_CachedOutputWidth, WINRT_CachedOutputHeight);
+    }
+    WINRT_CachedOutputValid = true;
+}
+
+static void WINRT_ApplyOutputSizeToDisplay(SDL_VideoDisplay *display)
+{
+    if (!WINRT_CachedOutputValid) {
+        return;
+    }
+    const int ow = WINRT_CachedOutputWidth;
+    const int oh = WINRT_CachedOutputHeight;
+    display->desktop_mode.w = ow;
+    display->desktop_mode.h = oh;
+    for (int i = 0; i < display->num_fullscreen_modes; ++i) {
+        SDL_DisplayMode *m = &display->fullscreen_modes[i];
+        m->w = SDL_min(m->w, ow);
+        m->h = SDL_min(m->h, oh);
+    }
+}
+
+extern "C" bool WINRT_TVOutputSizeOverridesActive(void)
+{
+    return WINRT_CachedOutputValid;
+}
+
+extern "C" void WINRT_TVOutputOverrideGetWindowSize(int *w, int *h)
+{
+    *w = (int)SDL_lroundf(WINRT_PHYSICAL_PIXELS_TO_DIPS((float)WINRT_CachedOutputWidth));
+    *h = (int)SDL_lroundf(WINRT_PHYSICAL_PIXELS_TO_DIPS((float)WINRT_CachedOutputHeight));
+}
+
+static void WINRT_GetWindowSizeInPixels(SDL_VideoDevice *_this, SDL_Window *window, int *w, int *h)
+{
+    if (WINRT_CachedOutputValid) {
+        *w = WINRT_CachedOutputWidth;
+        *h = WINRT_CachedOutputHeight;
+    } else {
+        *w = window->w;
+        *h = window->h;
+    }
+}
+
 // WinRT driver bootstrap functions
 
 static void WINRT_DeleteDevice(SDL_VideoDevice *device)
@@ -119,6 +241,7 @@ static SDL_VideoDevice *WINRT_CreateDevice(void)
     device->VideoQuit = WINRT_VideoQuit;
     device->CreateSDLWindow = WINRT_CreateWindow;
     device->SetWindowSize = WINRT_SetWindowSize;
+    device->GetWindowSizeInPixels = WINRT_GetWindowSizeInPixels;
     device->SetWindowFullscreen = WINRT_SetWindowFullscreen;
     device->DestroyWindow = WINRT_DestroyWindow;
     device->SetDisplayMode = WINRT_SetDisplayMode;
@@ -217,6 +340,9 @@ static void SDLCALL WINRT_SetDisplayOrientationsPreference(void *userdata, const
 bool WINRT_VideoInit(SDL_VideoDevice *_this)
 {
     SDL_VideoData *internal = _this->internal;
+
+    WINRT_ResolveOutputSize();
+
     if (!WINRT_InitModes(_this)) {
         return false;
     }
@@ -281,8 +407,13 @@ static bool WINRT_AddDisplaysForOutput(SDL_VideoDevice *_this, IDXGIAdapter1 *dx
 
     SDL_zero(modeToMatch);
     modeToMatch.Format = DXGI_FORMAT_B8G8R8A8_UNORM;
-    modeToMatch.Width = (dxgiOutputDesc.DesktopCoordinates.right - dxgiOutputDesc.DesktopCoordinates.left);
-    modeToMatch.Height = (dxgiOutputDesc.DesktopCoordinates.bottom - dxgiOutputDesc.DesktopCoordinates.top);
+    if (WINRT_TVOutputSizeOverridesActive()) {
+        modeToMatch.Width = (UINT)WINRT_CachedOutputWidth;
+        modeToMatch.Height = (UINT)WINRT_CachedOutputHeight;
+    } else {
+        modeToMatch.Width = (UINT)(dxgiOutputDesc.DesktopCoordinates.right - dxgiOutputDesc.DesktopCoordinates.left);
+        modeToMatch.Height = (UINT)(dxgiOutputDesc.DesktopCoordinates.bottom - dxgiOutputDesc.DesktopCoordinates.top);
+    }
     hr = dxgiOutput->FindClosestMatchingMode(&modeToMatch, &closestMatch, NULL);
     if (hr == DXGI_ERROR_NOT_CURRENTLY_AVAILABLE) {
         /* DXGI_ERROR_NOT_CURRENTLY_AVAILABLE gets returned by IDXGIOutput::FindClosestMatchingMode
@@ -330,6 +461,8 @@ static bool WINRT_AddDisplaysForOutput(SDL_VideoDevice *_this, IDXGIAdapter1 *dx
             SDL_AddFullscreenDisplayMode(&display, &sdlMode);
         }
     }
+
+    WINRT_ApplyOutputSizeToDisplay(&display);
 
     if (SDL_AddVideoDisplay(&display, false) == 0) {
         goto done;
@@ -412,6 +545,7 @@ static bool WINRT_AddDisplaysForAdapter(SDL_VideoDevice *_this, IDXGIFactory2 *d
                 mode.format = D3D11_DXGIFormatToSDLPixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM);
 
                 display.desktop_mode = mode;
+                WINRT_ApplyOutputSizeToDisplay(&display);
                 bool error = (SDL_AddVideoDisplay(&display, false) == 0);
                 if (display.name) {
                     SDL_free(display.name);
@@ -617,6 +751,9 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
         window->flags &= ~SDL_WINDOW_HIDDEN;
         SDL_SetMouseFocus(NULL);    // TODO: detect this
         SDL_SetKeyboardFocus(NULL); // TODO: detect this
+        if (WINRT_TVOutputSizeOverridesActive()) {
+            WINRT_TVOutputOverrideGetWindowSize(&window->w, &window->h);
+        }
     } else {
         /* WinRT 8.x apps seem to live in an environment where the OS controls the
            app's window size, with some apps being fullscreen, depending on
@@ -646,6 +783,10 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
             window->h = (int)SDL_floorf(data->coreWindow->Bounds.Height);
         }
 #endif
+
+        if (WINRT_TVOutputSizeOverridesActive()) {
+            WINRT_TVOutputOverrideGetWindowSize(&window->w, &window->h);
+        }
 
         WINRT_UpdateWindowFlags(
             window,
