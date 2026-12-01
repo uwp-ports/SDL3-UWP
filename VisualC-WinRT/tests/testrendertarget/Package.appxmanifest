@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:mp="http://schemas.microsoft.com/appx/2014/phone/manifest"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  IgnorableNamespaces="mp uap">
+
+  <Identity Name="20d10c5f-58c9-5f09-977b-34788d2657d0"
+            Publisher="O=libsdl.org"
+            Version="1.0.0.0" />
+
+  <mp:PhoneIdentity
+    PhoneProductId="20d10c5f-58c9-5f09-977b-34788d2657d0"
+    PhonePublisherId="00000000-0000-0000-0000-000000000000"/>
+
+  <Properties>
+    <DisplayName>testrendertarget</DisplayName>
+    <PublisherDisplayName>libsdl.org</PublisherDisplayName>
+    <Logo>logo-50x50.png</Logo>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily
+      Name="Windows.Universal"
+      MinVersion="10.0.0.0"
+      MaxVersionTested="10.0.0.0" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="x-generate" />
+  </Resources>
+
+  <Applications>
+    <Application Id="App"
+      Executable="testrendertarget.exe"
+      EntryPoint="testrendertarget.App">
+      <uap:VisualElements
+        DisplayName="testrendertarget"
+        Description="testrendertarget"
+        BackgroundColor="#FFFFFF"
+        Square150x150Logo="square-150x150.png"
+        Square44x44Logo="square-44x44.png">
+        <uap:SplashScreen Image="splash-620x300.png" />
+      </uap:VisualElements>
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <Capability Name="internetClient" />
+    <DeviceCapability Name="microphone" />
+  </Capabilities>
+</Package>
