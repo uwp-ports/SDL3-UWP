@@ -32,12 +32,8 @@ bool SDL_SYS_GetPreferredLocales(char *buf, size_t buflen)
     WCHAR wbuffer[128] = L"";
     int rc = 0;
 
-    // !!! FIXME: do we not have GetUserPreferredUILanguages on WinPhone or UWP?
-#if SDL_WINAPI_FAMILY_PHONE
-    rc = GetLocaleInfoEx(LOCALE_NAME_SYSTEM_DEFAULT, LOCALE_SNAME, wbuffer, SDL_arraysize(wbuffer));
-#else
+    // !!! FIXME: do we not have GetUserPreferredUILanguages on UWP?
     rc = GetSystemDefaultLocaleName(wbuffer, SDL_arraysize(wbuffer));
-#endif
 
     if (rc > 0) {
         // Need to convert LPWSTR to LPSTR, that is wide char to char.

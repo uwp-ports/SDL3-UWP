@@ -236,7 +236,6 @@ void WINRT_InitMouse(SDL_VideoDevice *_this)
         - programmatically moveable cursors
     */
 
-#if !SDL_WINAPI_FAMILY_PHONE
     // mouse->CreateCursor = WINRT_CreateCursor;
     mouse->CreateSystemCursor = WINRT_CreateSystemCursor;
     mouse->ShowCursor = WINRT_ShowCursor;
@@ -245,7 +244,6 @@ void WINRT_InitMouse(SDL_VideoDevice *_this)
     mouse->SetRelativeMouseMode = WINRT_SetRelativeMouseMode;
 
     SDL_SetDefaultCursor(WINRT_CreateDefaultCursor());
-#endif
 }
 
 void WINRT_QuitMouse(SDL_VideoDevice *_this)

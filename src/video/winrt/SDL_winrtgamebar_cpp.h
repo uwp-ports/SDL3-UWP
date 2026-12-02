@@ -24,8 +24,6 @@
 #define SDL_winrtgamebar_h_
 
 #ifdef __cplusplus
-/* These are exported as C++ functions, rather than C, to fix a compilation
-   bug with MSVC 2013, for Windows 8.x builds. */
 extern void WINRT_InitGameBar(SDL_VideoDevice *_this);
 extern void WINRT_QuitGameBar(SDL_VideoDevice *_this);
 #endif

@@ -23,10 +23,7 @@
 // Windows includes
 #include <agile.h>
 #include <Windows.h>
-
-#if WINAPI_FAMILY == WINAPI_FAMILY_APP
 #include <windows.ui.xaml.media.dxinterop.h>
-#endif
 
 // SDL includes
 #include "../../video/winrt/SDL_winrtevents_c.h"
@@ -37,25 +34,18 @@
 // SDL-internal globals:
 bool WINRT_XAMLWasEnabled = false;
 
-#if WINAPI_FAMILY == WINAPI_FAMILY_APP
 static ISwapChainBackgroundPanelNative *WINRT_SwapChainBackgroundPanelNative = NULL;
 static Windows::Foundation::EventRegistrationToken WINRT_XAMLAppEventToken;
-#endif
 
 extern "C" void *
 WINRT_GetSwapChainBackgroundPanelNative(void)
 {
-#if WINAPI_FAMILY == WINAPI_FAMILY_APP
     return WINRT_SwapChainBackgroundPanelNative;
-#else
-    return NULL;
-#endif
 }
 
 /*
  * Input event handlers (XAML)
  */
-#if WINAPI_FAMILY == WINAPI_FAMILY_APP
 
 static void WINRT_OnPointerPressedViaXAML(Platform::Object ^ sender, Windows::UI::Xaml::Input::PointerRoutedEventArgs ^ args)
 {
@@ -77,19 +67,14 @@ static void WINRT_OnPointerWheelChangedViaXAML(Platform::Object ^ sender, Window
     WINRT_ProcessPointerWheelChangedEvent(WINRT_GlobalSDLWindow, args->GetCurrentPoint(nullptr));
 }
 
-#endif // WINAPI_FAMILY == WINAPI_FAMILY_APP
-
 /*
  * XAML-to-SDL Rendering Callback
  */
-#if WINAPI_FAMILY == WINAPI_FAMILY_APP
 
 static void WINRT_OnRenderViaXAML(_In_ Platform::Object ^ sender, _In_ Platform::Object ^ args)
 {
     WINRT_CycleXAMLThread();
 }
-
-#endif // WINAPI_FAMILY == WINAPI_FAMILY_APP
 
 /*
  * SDL + XAML Initialization
@@ -97,9 +82,6 @@ static void WINRT_OnRenderViaXAML(_In_ Platform::Object ^ sender, _In_ Platform:
 
 bool SDL_WinRTInitXAMLApp(int (*mainFunction)(int, char **), void *backgroundPanelAsIInspectable)
 {
-#if SDL_WINAPI_FAMILY_PHONE
-    return SDL_SetError("XAML support is not yet available in Windows Phone.");
-#else
     // Declare C++/CX namespaces:
     using namespace Platform;
     using namespace Windows::Foundation;
@@ -152,5 +134,4 @@ bool SDL_WinRTInitXAMLApp(int (*mainFunction)(int, char **), void *backgroundPan
 
     // All done, for now.
     return true;
-#endif // SDL_WINAPI_FAMILY_PHONE
 }

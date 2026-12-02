@@ -27,12 +27,6 @@
 
 // SDL includes:
 
-#if NTDDI_VERSION >= NTDDI_WINBLUE /* ApplicationView's functionality only becomes \
-                                      useful for SDL in Win[Phone] 8.1 and up.     \
-                                      Plus, it is not available at all in WinPhone 8.0. */
-#define SDL_WINRT_USE_APPLICATIONVIEW 1
-#endif
-
 #ifdef __cplusplus_winrt
 extern "C" {
 #endif
@@ -92,11 +86,7 @@ extern "C" void WINRT_TVOutputOverrideGetWindowSize(int *w, int *h);
 #ifdef __cplusplus_winrt
 
 // A convenience macro to get a WinRT display property
-#if NTDDI_VERSION > NTDDI_WIN8
 #define WINRT_DISPLAY_PROPERTY(NAME) (Windows::Graphics::Display::DisplayInformation::GetForCurrentView()->NAME)
-#else
-#define WINRT_DISPLAY_PROPERTY(NAME) (Windows::Graphics::Display::DisplayProperties::NAME)
-#endif
 
 // Converts DIPS to/from physical pixels
 #define WINRT_DIPS_TO_PHYSICAL_PIXELS(DIPS)    ((int)(0.5f + (((float)(DIPS) * (float)WINRT_DISPLAY_PROPERTY(LogicalDpi)) / 96.f)))
@@ -114,9 +104,7 @@ struct SDL_WindowData
     Platform::Agile<Windows::UI::Core::CoreWindow> coreWindow;
 #endif
 #ifdef __cplusplus_winrt
-#if SDL_WINRT_USE_APPLICATIONVIEW
     Windows::UI::ViewManagement::ApplicationView ^ appView;
-#endif
 #endif
     WCHAR high_surrogate;
 };

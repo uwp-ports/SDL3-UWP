@@ -30,16 +30,6 @@
 */
 #include <sdkddkver.h>
 
-/* Define possibly-undefined NTDDI values (used when compiling SDL against
-   older versions of the Windows SDK.
-*/
-#ifndef NTDDI_WINBLUE
-#define NTDDI_WINBLUE 0x06030000
-#endif
-#ifndef NTDDI_WIN10
-#define NTDDI_WIN10 0x0A000000
-#endif
-
 /* This is a set of defines to configure the SDL features */
 
 #ifdef __clang__
@@ -48,9 +38,7 @@
 
 /* Useful headers */
 #define HAVE_DXGI_H 1
-#if !SDL_WINAPI_FAMILY_PHONE
 #define HAVE_XINPUT_H 1
-#endif
 
 #define HAVE_MMDEVICEAPI_H 1
 #define HAVE_AUDIOCLIENT_H 1
@@ -160,18 +148,9 @@
 #define SDL_AUDIO_DRIVER_DUMMY  1
 
 /* Enable various input drivers */
-#if SDL_WINAPI_FAMILY_PHONE
-#define SDL_JOYSTICK_DISABLED 1
-#define SDL_HAPTIC_DISABLED 1
-#else
 #define SDL_JOYSTICK_VIRTUAL    1
-#if (NTDDI_VERSION >= NTDDI_WIN10)
 #define SDL_JOYSTICK_WGI    1
 #define SDL_HAPTIC_DUMMY    1
-#else
-#define SDL_JOYSTICK_XINPUT 1
-#endif /* WIN10 */
-#endif
 
 /* WinRT doesn't have HIDAPI available */
 #define SDL_HIDAPI_DISABLED    1
@@ -183,14 +162,9 @@
 #define SDL_LOADSO_WINDOWS  1
 
 /* Enable various threading systems */
-#if (NTDDI_VERSION >= NTDDI_WINBLUE)
 #define SDL_THREAD_GENERIC_COND_SUFFIX 1
 #define SDL_THREAD_GENERIC_RWLOCK_SUFFIX 1
 #define SDL_THREAD_WINDOWS  1
-#else
-/* WinRT on Windows 8.0 and Windows Phone 8.0 don't support CreateThread() */
-#define SDL_THREAD_STDCPP   1
-#endif
 
 /* Enable RTC system */
 #define SDL_TIME_WINDOWS   1

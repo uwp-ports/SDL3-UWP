@@ -77,31 +77,8 @@ WINRT_TransformCursorPosition(SDL_Window *window,
     // Compute coordinates normalized from 0..1.
     // If the coordinates need to be sized to the SDL window,
     // we'll do that after.
-#if !SDL_WINAPI_FAMILY_PHONE || NTDDI_VERSION > NTDDI_WIN8
     outputPosition.X = rawPosition.X / nativeWindow->Bounds.Width;
     outputPosition.Y = rawPosition.Y / nativeWindow->Bounds.Height;
-#else
-    switch (WINRT_DISPLAY_PROPERTY(CurrentOrientation)) {
-    case DisplayOrientations::Portrait:
-        outputPosition.X = rawPosition.X / nativeWindow->Bounds.Width;
-        outputPosition.Y = rawPosition.Y / nativeWindow->Bounds.Height;
-        break;
-    case DisplayOrientations::PortraitFlipped:
-        outputPosition.X = 1.0f - (rawPosition.X / nativeWindow->Bounds.Width);
-        outputPosition.Y = 1.0f - (rawPosition.Y / nativeWindow->Bounds.Height);
-        break;
-    case DisplayOrientations::Landscape:
-        outputPosition.X = rawPosition.Y / nativeWindow->Bounds.Height;
-        outputPosition.Y = 1.0f - (rawPosition.X / nativeWindow->Bounds.Width);
-        break;
-    case DisplayOrientations::LandscapeFlipped:
-        outputPosition.X = 1.0f - (rawPosition.Y / nativeWindow->Bounds.Height);
-        outputPosition.Y = rawPosition.X / nativeWindow->Bounds.Width;
-        break;
-    default:
-        break;
-    }
-#endif
 
     if (normalization == TransformToSDLWindowSize) {
         outputPosition.X *= ((float32)window->w);
@@ -115,10 +92,6 @@ bool WINRT_GetSDLButtonForPointerPoint(Windows::UI::Input::PointerPoint ^ pt, Ui
 {
     using namespace Windows::UI::Input;
 
-#if SDL_WINAPI_FAMILY_PHONE
-    *button = SDL_BUTTON_LEFT;
-    return true;
-#else
     switch (pt->Properties->PointerUpdateKind) {
     case PointerUpdateKind::LeftButtonPressed:
     case PointerUpdateKind::LeftButtonReleased:
@@ -153,7 +126,6 @@ bool WINRT_GetSDLButtonForPointerPoint(Windows::UI::Input::PointerPoint ^ pt, Ui
     default:
         break;
     }
-#endif
 
     *button = 0;
     *pressed = 0;
@@ -196,9 +168,6 @@ bool WINRT_GetSDLButtonForPointerPoint(Windows::UI::Input::PointerPoint ^ pt, Ui
 
 static bool WINRT_IsTouchEvent(Windows::UI::Input::PointerPoint ^ pointerPoint)
 {
-#if SDL_WINAPI_FAMILY_PHONE
-    return true;
-#else
     using namespace Windows::Devices::Input;
     switch (pointerPoint->PointerDevice->PointerDeviceType) {
     case PointerDeviceType::Touch:
@@ -207,7 +176,6 @@ static bool WINRT_IsTouchEvent(Windows::UI::Input::PointerPoint ^ pointerPoint)
     default:
         return false;
     }
-#endif
 }
 
 void WINRT_ProcessPointerPressedEvent(SDL_Window *window, Windows::UI::Input::PointerPoint ^ pointerPoint)

@@ -43,29 +43,12 @@ static String ^ WINRT_UTF8ToPlatformString(const char *str) {
 extern "C"
 bool WINRT_ShowMessageBox(const SDL_MessageBoxData *messageboxdata, int *buttonID)
 {
-#if SDL_WINAPI_FAMILY_PHONE && NTDDI_VERSION == NTDDI_WIN8
-    /* Sadly, Windows Phone 8 doesn't include the MessageDialog class that
-     * Windows 8.x/RT does, even though MSDN's reference documentation for
-     * Windows Phone 8 mentions it.
-     *
-     * The .NET runtime on Windows Phone 8 does, however, include a
-     * MessageBox class.  Perhaps this could be called, somehow?
-     */
-    return SDL_SetError("SDL_messagebox support is not available for Windows Phone 8.0");
-#else
     SDL_VideoDevice *_this = SDL_GetVideoDevice();
-
-#if SDL_WINAPI_FAMILY_PHONE
-    const int maxbuttons = 2;
-    const char *platform = "Windows Phone 8.1+";
-#else
     const int maxbuttons = 3;
-    const char *platform = "Windows 8.x";
-#endif
 
     if (messageboxdata->numbuttons > maxbuttons) {
-        return SDL_SetError("WinRT's MessageDialog only supports %d buttons, at most, on %s. %d were requested.",
-                            maxbuttons, platform, messageboxdata->numbuttons);
+        return SDL_SetError("WinRT's MessageDialog only supports %d buttons, at most. %d were requested.",
+                            maxbuttons, messageboxdata->numbuttons);
     }
 
     // Build a MessageDialog object and its buttons
@@ -106,7 +89,6 @@ bool WINRT_ShowMessageBox(const SDL_MessageBoxData *messageboxdata, int *buttonI
         *buttonID = messageboxdata->buttons[clicked_index].buttonID;
     }
     return true;
-#endif // if SDL_WINAPI_FAMILY_PHONE / else
 }
 
 #endif // SDL_VIDEO_DRIVER_WINRT

@@ -622,7 +622,7 @@ extern SDL_DECLSPEC bool SDLCALL SDL_SendAndroidMessage(Uint32 command, int para
 #ifdef SDL_PLATFORM_WINRT
 
 /**
- * WinRT / Windows Phone path types
+ * WinRT path types
  *
  * \since This enum is available since SDL 3.0.0.
  */
@@ -635,13 +635,13 @@ typedef enum SDL_WinRT_Path
     /** The app's local data store.  Files may be written here */
     SDL_WINRT_PATH_LOCAL_FOLDER,
 
-    /** The app's roaming data store.  Unsupported on Windows Phone.
+    /** The app's roaming data store.
         Files written here may be copied to other machines via a network
         connection.
     */
     SDL_WINRT_PATH_ROAMING_FOLDER,
 
-    /** The app's temporary data store.  Unsupported on Windows Phone.
+    /** The app's temporary data store.
         Files written here may be deleted at any time. */
     SDL_WINRT_PATH_TEMP_FOLDER
 } SDL_WinRT_Path;
@@ -660,7 +660,7 @@ typedef enum SDL_WinRT_DeviceFamily
     /** Desktop family*/
     SDL_WINRT_DEVICEFAMILY_DESKTOP,
 
-    /** Mobile family (for example smartphone) */
+    /** Mobile family. Unused, but kept for compatibility. */
     SDL_WINRT_DEVICEFAMILY_MOBILE,
 
     /** XBox family */
@@ -670,10 +670,6 @@ typedef enum SDL_WinRT_DeviceFamily
 
 /**
  * Retrieve a WinRT defined path on the local file system.
- *
- * Not all paths are available on all versions of Windows. This is especially
- * true on Windows Phone. Check the documentation for the given SDL_WinRT_Path
- * for more information on which path types are supported where.
  *
  * Documentation on most app-specific path types on WinRT can be found on
  * MSDN, at the URL:

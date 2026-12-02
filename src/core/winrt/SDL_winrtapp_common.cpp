@@ -22,22 +22,22 @@
 
 #include <wrl.h>
 
+#if NTDDI_VERSION < NTDDI_WIN10
+#error Windows 8.x and Windows RT are not supported on this fork of SDL.
+#endif
+
 int (*WINRT_SDLAppEntryPoint)(int, char **) = NULL;
 
 extern "C"
 SDL_WinRT_DeviceFamily SDL_GetWinRTDeviceFamily()
 {
-#if NTDDI_VERSION >= NTDDI_WIN10 // !!! FIXME: I have no idea if this is the right test. This is a UWP API, I think. Older windows should...just return "mobile"? I don't know. --ryan.
     Platform::String ^ deviceFamily = Windows::System::Profile::AnalyticsInfo::VersionInfo->DeviceFamily;
 
     if (deviceFamily->Equals("Windows.Desktop")) {
         return SDL_WINRT_DEVICEFAMILY_DESKTOP;
-    } else if (deviceFamily->Equals("Windows.Mobile")) {
-        return SDL_WINRT_DEVICEFAMILY_MOBILE;
     } else if (deviceFamily->Equals("Windows.Xbox")) {
         return SDL_WINRT_DEVICEFAMILY_XBOX;
     }
-#endif
 
     return SDL_WINRT_DEVICEFAMILY_UNKNOWN;
 }

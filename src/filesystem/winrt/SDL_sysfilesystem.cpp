@@ -69,7 +69,6 @@ static const wchar_t *SDL_GetWinRTFSPathUNICODE(SDL_WinRT_Path pathType)
         return path.c_str();
     }
 
-#if !SDL_WINAPI_FAMILY_PHONE || NTDDI_VERSION > NTDDI_WIN8
     case SDL_WINRT_PATH_ROAMING_FOLDER:
     {
         static wstring path;
@@ -87,7 +86,6 @@ static const wchar_t *SDL_GetWinRTFSPathUNICODE(SDL_WinRT_Path pathType)
         }
         return path.c_str();
     }
-#endif
 
     default:
         break;
@@ -142,7 +140,7 @@ extern "C" char *SDL_SYS_GetBasePath(void)
 extern "C" char *SDL_SYS_GetPrefPath(const char *org, const char *app)
 {
     /* WinRT note: The 'SHGetFolderPath' API that is used in Windows 7 and
-     * earlier is not available on WinRT or Windows Phone.  WinRT provides
+     * earlier is not available on WinRT.  WinRT provides
      * a similar API, but SHGetFolderPath can't be called, at least not
      * without violating Microsoft's app-store requirements.
      */

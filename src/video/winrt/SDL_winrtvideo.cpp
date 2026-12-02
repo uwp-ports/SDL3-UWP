@@ -247,13 +247,11 @@ static SDL_VideoDevice *WINRT_CreateDevice(void)
     device->SetDisplayMode = WINRT_SetDisplayMode;
     device->SuspendScreenSaver = WINRT_SuspendScreenSaver;
 
-#if NTDDI_VERSION >= NTDDI_WIN10
     device->HasScreenKeyboardSupport = WINRT_HasScreenKeyboardSupport;
     device->ShowScreenKeyboard = WINRT_ShowScreenKeyboard;
     device->HideScreenKeyboard = WINRT_HideScreenKeyboard;
 
     WINTRT_InitialiseInputPaneEvents(device);
-#endif
 
 #ifdef SDL_VIDEO_OPENGL_WGL
     device->GL_LoadLibrary = WIN_GL_LoadLibrary;
@@ -516,10 +514,7 @@ static bool WINRT_AddDisplaysForAdapter(SDL_VideoDevice *_this, IDXGIFactory2 *d
             if (adapterIndex == 0 && outputIndex == 0) {
                 SDL_VideoDisplay display;
                 SDL_DisplayMode mode;
-#if SDL_WINRT_USE_APPLICATIONVIEW
                 ApplicationView ^ appView = ApplicationView::GetForCurrentView();
-#endif
-                CoreWindow ^ coreWin = CoreWindow::GetForCurrentThread();
                 SDL_zero(display);
                 SDL_zero(mode);
                 display.name = SDL_strdup("DXGI Display-detection Workaround");
@@ -531,16 +526,8 @@ static bool WINRT_AddDisplaysForAdapter(SDL_VideoDevice *_this, IDXGIFactory2 *d
                    failing test), whereas CoreWindow might not.  -- DavidL
                 */
 
-#if (NTDDI_VERSION >= NTDDI_WIN10) || (SDL_WINRT_USE_APPLICATIONVIEW && SDL_WINAPI_FAMILY_PHONE)
                 mode.w = (int)SDL_floorf(appView->VisibleBounds.Width);
                 mode.h = (int)SDL_floorf(appView->VisibleBounds.Height);
-#else
-                /* On platform(s) that do not support VisibleBounds, such as Windows 8.1,
-                   fall back to CoreWindow's Bounds property.
-                */
-                mode.w = (int)SDL_floorf(coreWin->Bounds.Width);
-                mode.h = (int)SDL_floorf(coreWin->Bounds.Height);
-#endif
                 mode.pixel_density = WINRT_DISPLAY_PROPERTY(LogicalDpi) / 96.0f;
                 mode.format = D3D11_DXGIFormatToSDLPixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM);
 
@@ -613,13 +600,9 @@ WINRT_DetectWindowFlags(SDL_Window *window)
     SDL_WindowData *data = window->internal;
     bool is_fullscreen = false;
 
-#if SDL_WINRT_USE_APPLICATIONVIEW
     if (data->appView) {
         is_fullscreen = data->appView->IsFullScreenMode;
     }
-#elif SDL_WINAPI_FAMILY_PHONE || NTDDI_VERSION == NTDDI_WIN8
-    is_fullscreen = true;
-#endif
 
     if (data->coreWindow.Get()) {
         if (is_fullscreen) {
@@ -627,26 +610,18 @@ WINRT_DetectWindowFlags(SDL_Window *window)
             int w = WINRT_DIPS_TO_PHYSICAL_PIXELS(data->coreWindow->Bounds.Width);
             int h = WINRT_DIPS_TO_PHYSICAL_PIXELS(data->coreWindow->Bounds.Height);
 
-#if !SDL_WINAPI_FAMILY_PHONE || NTDDI_VERSION > NTDDI_WIN8
-            // On all WinRT platforms, except for WinPhone 8.0, rotate the
-            // window size.  This is needed to properly calculate
+            // Rotate the window size.  This is needed to properly calculate
             // fullscreen vs. maximized.
             const DisplayOrientations currentOrientation = WINRT_DISPLAY_PROPERTY(CurrentOrientation);
             switch (currentOrientation) {
-#if SDL_WINAPI_FAMILY_PHONE
-            case DisplayOrientations::Landscape:
-            case DisplayOrientations::LandscapeFlipped:
-#else
             case DisplayOrientations::Portrait:
             case DisplayOrientations::PortraitFlipped:
-#endif
             {
                 int tmp = w;
                 w = h;
                 h = tmp;
             } break;
             }
-#endif
 
             if (display->desktop_mode.w != w || display->desktop_mode.h != h) {
                 latestFlags |= SDL_WINDOW_MAXIMIZED;
@@ -661,14 +636,9 @@ WINRT_DetectWindowFlags(SDL_Window *window)
             latestFlags |= SDL_WINDOW_HIDDEN;
         }
 
-#if SDL_WINAPI_FAMILY_PHONE && NTDDI_VERSION < NTDDI_WINBLUE
-        // data->coreWindow->PointerPosition is not supported on WinPhone 8.0
-        latestFlags |= SDL_WINDOW_MOUSE_FOCUS;
-#else
         if (data->coreWindow->Visible && data->coreWindow->Bounds.Contains(data->coreWindow->PointerPosition)) {
             latestFlags |= SDL_WINDOW_MOUSE_FOCUS;
         }
-#endif
     }
 
     return latestFlags;
@@ -715,9 +685,7 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
     */
     if (!WINRT_XAMLWasEnabled) {
         data->coreWindow = CoreWindow::GetForCurrentThread();
-#if SDL_WINRT_USE_APPLICATIONVIEW
         data->appView = ApplicationView::GetForCurrentView();
-#endif
     }
     SDL_SetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WINRT_WINDOW_POINTER, reinterpret_cast<IInspectable *>(data->coreWindow.Get()));
 
@@ -762,11 +730,7 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
         */
         window->x = (int)SDL_lroundf(data->coreWindow->Bounds.Left);
         window->y = (int)SDL_lroundf(data->coreWindow->Bounds.Top);
-#if NTDDI_VERSION < NTDDI_WIN10
-        // On WinRT 8.x / pre-Win10, just use the size we were given.
-        window->w = (int)SDL_floorf(data->coreWindow->Bounds.Width);
-        window->h = (int)SDL_floorf(data->coreWindow->Bounds.Height);
-#else
+
         /* On Windows 10, we occasionally get control over window size.  For windowed
            mode apps, try this.
         */
@@ -782,7 +746,6 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
             window->w = (int)SDL_floorf(data->coreWindow->Bounds.Width);
             window->h = (int)SDL_floorf(data->coreWindow->Bounds.Height);
         }
-#endif
 
         if (WINRT_TVOutputSizeOverridesActive()) {
             WINRT_TVOutputOverrideGetWindowSize(&window->w, &window->h);
@@ -809,18 +772,15 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
 
 void WINRT_SetWindowSize(SDL_VideoDevice *_this, SDL_Window *window)
 {
-#if NTDDI_VERSION >= NTDDI_WIN10
     SDL_WindowData *data = window->internal;
     const Windows::Foundation::Size size((float)window->floating.w, (float)window->floating.h);
     if (data->appView->TryResizeView(size)) {
         SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, window->floating.w, window->floating.h);
     }
-#endif
 }
 
 SDL_FullscreenResult WINRT_SetWindowFullscreen(SDL_VideoDevice *_this, SDL_Window *window, SDL_VideoDisplay *display, SDL_FullscreenOp fullscreen)
 {
-#if NTDDI_VERSION >= NTDDI_WIN10
     SDL_WindowData *data = window->internal;
     if (data->coreWindow->ActivationMode != CoreWindowActivationMode::Deactivated) {
         if (fullscreen) {
@@ -837,7 +797,6 @@ SDL_FullscreenResult WINRT_SetWindowFullscreen(SDL_VideoDevice *_this, SDL_Windo
             }
         }
     }
-#endif
 
     return SDL_FULLSCREEN_SUCCEEDED;
 }

@@ -5,9 +5,9 @@ use of "Windows Runtime", aka. "WinRT", APIs.  Microsoft may, in some cases,
 refer to them as either "Windows Store", or for Windows 10 and later, "UWP"
 apps.
 
-In the past, SDL has supported Windows RT 8.x, Windows Phone, etc, but in
-modern times this port is focused on UWP apps, which run on Windows 10 and 11,
-and modern Xbox consoles (Xbox One and Xbox Series X|S).
+This port supports UWP apps on Windows 10 (version 1709 or newer), Windows 11,
+Xbox One and Xbox Series X|S.  Windows 8.x, Windows RT, Windows Phone and
+Windows 10 Mobile are not supported by this port.
 
 
 ## Requirements

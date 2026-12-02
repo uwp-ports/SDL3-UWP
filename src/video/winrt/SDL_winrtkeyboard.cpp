@@ -117,8 +117,6 @@ void WINRT_ProcessCharacterReceivedEvent(SDL_Window *window, Windows::UI::Core::
     }
 }
 
-#if NTDDI_VERSION >= NTDDI_WIN10
-
 static bool WINRT_InputPaneVisible = false;
 
 void WINTRT_OnInputPaneShowing(Windows::UI::ViewManagement::InputPane ^ sender, Windows::UI::ViewManagement::InputPaneVisibilityEventArgs ^ args)
@@ -195,7 +193,5 @@ bool WINRT_IsScreenKeyboardShown(SDL_VideoDevice *_this, SDL_Window *window)
     }
     return false;
 }
-
-#endif // NTDDI_VERSION >= ...
 
 #endif // SDL_VIDEO_DRIVER_WINRT

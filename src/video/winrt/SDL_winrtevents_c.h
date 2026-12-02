@@ -63,14 +63,11 @@ extern void WINRT_ProcessMouseMovedEvent(SDL_Window *window, Windows::Devices::I
 // Keyboard
 extern void WINRT_ProcessAcceleratorKeyActivated(Windows::UI::Core::AcceleratorKeyEventArgs ^ args);
 extern void WINRT_ProcessCharacterReceivedEvent(SDL_Window *window, Windows::UI::Core::CharacterReceivedEventArgs ^ args);
-
-#if NTDDI_VERSION >= NTDDI_WIN10
 extern void WINTRT_InitialiseInputPaneEvents(SDL_VideoDevice *_this);
 extern bool WINRT_HasScreenKeyboardSupport(SDL_VideoDevice *_this);
 extern void WINRT_ShowScreenKeyboard(SDL_VideoDevice *_this, SDL_Window *window, SDL_PropertiesID props);
 extern void WINRT_HideScreenKeyboard(SDL_VideoDevice *_this, SDL_Window *window);
 extern bool WINRT_IsScreenKeyboardShown(SDL_VideoDevice *_this, SDL_Window *window);
-#endif // NTDDI_VERSION >= ...
 
 // XAML Thread Management
 extern void WINRT_CycleXAMLThread(void);

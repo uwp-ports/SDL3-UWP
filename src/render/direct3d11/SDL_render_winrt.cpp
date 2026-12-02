@@ -29,10 +29,7 @@ extern "C" {
 
 #include <windows.ui.core.h>
 #include <windows.graphics.display.h>
-
-#if WINAPI_FAMILY == WINAPI_FAMILY_APP
 #include <windows.ui.xaml.media.dxinterop.h>
-#endif
 
 using namespace Windows::UI::Core;
 using namespace Windows::Graphics::Display;
@@ -63,19 +60,6 @@ D3D11_GetCurrentRotation()
     const DisplayOrientations currentOrientation = WINRT_DISPLAY_PROPERTY(CurrentOrientation);
 
     switch (currentOrientation) {
-
-#if SDL_WINAPI_FAMILY_PHONE
-    // Windows Phone rotations
-    case DisplayOrientations::Landscape:
-        return DXGI_MODE_ROTATION_ROTATE90;
-    case DisplayOrientations::Portrait:
-        return DXGI_MODE_ROTATION_IDENTITY;
-    case DisplayOrientations::LandscapeFlipped:
-        return DXGI_MODE_ROTATION_ROTATE270;
-    case DisplayOrientations::PortraitFlipped:
-        return DXGI_MODE_ROTATION_ROTATE180;
-#else
-    // Non-Windows-Phone rotations (ex: Windows 8, Windows RT)
     case DisplayOrientations::Landscape:
         return DXGI_MODE_ROTATION_IDENTITY;
     case DisplayOrientations::Portrait:
@@ -84,7 +68,6 @@ D3D11_GetCurrentRotation()
         return DXGI_MODE_ROTATION_ROTATE180;
     case DisplayOrientations::PortraitFlipped:
         return DXGI_MODE_ROTATION_ROTATE90;
-#endif // SDL_WINAPI_FAMILY_PHONE
     }
 
     return DXGI_MODE_ROTATION_IDENTITY;

@@ -373,6 +373,9 @@
 #endif
 
 #if WINAPI_FAMILY_WINRT
+#if SDL_WINAPI_FAMILY_PHONE
+#error Windows Phone is not supported on this fork of SDL.
+#endif
 #define SDL_PLATFORM_WINRT   1
 
 #elif defined(_GAMING_DESKTOP) /* GDK project configuration always defines _GAMING_XXX */

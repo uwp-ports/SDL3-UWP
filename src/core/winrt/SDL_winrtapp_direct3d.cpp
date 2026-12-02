@@ -33,10 +33,6 @@ using namespace Windows::System;
 using namespace Windows::UI::Core;
 using namespace Windows::UI::Input;
 
-#if SDL_WINAPI_FAMILY_PHONE
-using namespace Windows::Phone::UI::Input;
-#endif
-
 // SDL includes
 extern "C" {
 #include "../../video/SDL_sysvideo.h"
@@ -55,7 +51,7 @@ extern "C" {
 
 #ifdef SDL_VIDEO_RENDER_D3D11
 /* Calling IDXGIDevice3::Trim on the active Direct3D 11.x device is necessary
- * when Windows 8.1 apps are about to get suspended.
+ * when the app is about to get suspended.
  */
 extern "C" void D3D11_Trim(SDL_Renderer *);
 #endif
@@ -115,28 +111,6 @@ static void WINRT_ProcessWindowSizeChange() // TODO: Pass an SDL_Window-identify
             int w = (int)SDL_floorf(data->coreWindow->Bounds.Width);
             int h = (int)SDL_floorf(data->coreWindow->Bounds.Height);
 
-#if SDL_WINAPI_FAMILY_PHONE && NTDDI_VERSION == NTDDI_WIN8
-            /* WinPhone 8.0 always keeps its native window size in portrait,
-               regardless of orientation.  This changes in WinPhone 8.1,
-               in which the native window's size changes along with
-               orientation.
-
-               Attempt to emulate WinPhone 8.1's behavior on WinPhone 8.0, with
-               regards to window size.  This fixes a rendering bug that occurs
-               when a WinPhone 8.0 app is rotated to either 90 or 270 degrees.
-            */
-            const DisplayOrientations currentOrientation = WINRT_DISPLAY_PROPERTY(CurrentOrientation);
-            switch (currentOrientation) {
-            case DisplayOrientations::Landscape:
-            case DisplayOrientations::LandscapeFlipped:
-            {
-                int tmp = w;
-                w = h;
-                h = tmp;
-            } break;
-            }
-#endif
-
             if (WINRT_TVOutputSizeOverridesActive()) {
                 WINRT_TVOutputOverrideGetWindowSize(&w, &h);
             }
@@ -178,7 +152,6 @@ void SDL_WinRTApp::Initialize(CoreApplicationView ^ applicationView)
     CoreApplication::Exiting +=
         ref new EventHandler<Platform::Object ^>(this, &SDL_WinRTApp::OnExiting);
 
-#if NTDDI_VERSION >= NTDDI_WIN10
     /* HACK ALERT!  Xbox One doesn't seem to detect gamepads unless something
        gets registered to receive Win10's Windows.Gaming.Input.Gamepad.GamepadAdded
        events.  We'll register an event handler for these events here, to make
@@ -187,14 +160,9 @@ void SDL_WinRTApp::Initialize(CoreApplicationView ^ applicationView)
     Windows::Gaming::Input::Gamepad::GamepadAdded +=
         ref new Windows::Foundation::EventHandler<Windows::Gaming::Input::Gamepad ^>(
             this, &SDL_WinRTApp::OnGamepadAdded);
-#endif
 }
 
-#if NTDDI_VERSION > NTDDI_WIN8
 void SDL_WinRTApp::OnOrientationChanged(DisplayInformation ^ sender, Object ^ args)
-#else
-void SDL_WinRTApp::OnOrientationChanged(Object ^ sender)
-#endif
 {
 #if LOG_ORIENTATION_EVENTS == 1
     {
@@ -220,25 +188,6 @@ void SDL_WinRTApp::OnOrientationChanged(Object ^ sender)
 #endif
 
     WINRT_ProcessWindowSizeChange();
-
-#if SDL_WINAPI_FAMILY_PHONE
-    // HACK: Make sure that orientation changes
-    // lead to the Direct3D renderer's viewport getting updated:
-    //
-    // For some reason, this doesn't seem to need to be done on Windows 8.x,
-    // even when going from Landscape to LandscapeFlipped.  It only seems to
-    // be needed on Windows Phone, at least when I tested on my devices.
-    // I'm not currently sure why this is, but it seems to work fine. -- David L.
-    //
-    // TODO, WinRT: do more extensive research into why orientation changes on Win 8.x don't need D3D changes, or if they might, in some cases
-    SDL_Window *window = WINRT_GlobalSDLWindow;
-    if (window) {
-        SDL_WindowData *data = window->internal;
-        int w = (int)SDL_floorf(data->coreWindow->Bounds.Width);
-        int h = (int)SDL_floorf(data->coreWindow->Bounds.Height);
-        SDL_SendWindowEvent(WINRT_GlobalSDLWindow, SDL_EVENT_WINDOW_RESIZED, w, h);
-    }
-#endif
 }
 
 void SDL_WinRTApp::SetWindow(CoreWindow ^ window)
@@ -267,9 +216,7 @@ void SDL_WinRTApp::SetWindow(CoreWindow ^ window)
     window->Closed +=
         ref new TypedEventHandler<CoreWindow ^, CoreWindowEventArgs ^>(this, &SDL_WinRTApp::OnWindowClosed);
 
-#if !SDL_WINAPI_FAMILY_PHONE
     window->PointerCursor = ref new CoreCursor(CoreCursorType::Arrow, 0);
-#endif
 
     window->PointerPressed +=
         ref new TypedEventHandler<CoreWindow ^, PointerEventArgs ^>(this, &SDL_WinRTApp::OnPointerPressed);
@@ -289,11 +236,9 @@ void SDL_WinRTApp::SetWindow(CoreWindow ^ window)
     window->PointerWheelChanged +=
         ref new TypedEventHandler<CoreWindow ^, PointerEventArgs ^>(this, &SDL_WinRTApp::OnPointerWheelChanged);
 
-#if !SDL_WINAPI_FAMILY_PHONE
     // Retrieves relative-only mouse movements:
     Windows::Devices::Input::MouseDevice::GetForCurrentView()->MouseMoved +=
         ref new TypedEventHandler<MouseDevice ^, MouseEventArgs ^>(this, &SDL_WinRTApp::OnMouseMoved);
-#endif
 
     window->Dispatcher->AcceleratorKeyActivated +=
         ref new TypedEventHandler<CoreDispatcher ^, AcceleratorKeyEventArgs ^>(this, &SDL_WinRTApp::OnAcceleratorKeyActivated);
@@ -301,30 +246,11 @@ void SDL_WinRTApp::SetWindow(CoreWindow ^ window)
     window->CharacterReceived +=
         ref new TypedEventHandler<CoreWindow ^, CharacterReceivedEventArgs ^>(this, &SDL_WinRTApp::OnCharacterReceived);
 
-#if NTDDI_VERSION >= NTDDI_WIN10
     Windows::UI::Core::SystemNavigationManager::GetForCurrentView()->BackRequested +=
         ref new EventHandler<BackRequestedEventArgs ^>(this, &SDL_WinRTApp::OnBackButtonPressed);
-#elif SDL_WINAPI_FAMILY_PHONE
-    HardwareButtons::BackPressed +=
-        ref new EventHandler<BackPressedEventArgs ^>(this, &SDL_WinRTApp::OnBackButtonPressed);
-#endif
 
-#if NTDDI_VERSION > NTDDI_WIN8
     DisplayInformation::GetForCurrentView()->OrientationChanged +=
         ref new TypedEventHandler<Windows::Graphics::Display::DisplayInformation ^, Object ^>(this, &SDL_WinRTApp::OnOrientationChanged);
-#else
-    DisplayProperties::OrientationChanged +=
-        ref new DisplayPropertiesEventHandler(this, &SDL_WinRTApp::OnOrientationChanged);
-#endif
-
-#if (WINAPI_FAMILY == WINAPI_FAMILY_APP) && (NTDDI_VERSION < NTDDI_WIN10) // for Windows 8/8.1/RT apps... (and not Phone apps)
-    // Make sure we know when a user has opened the app's settings pane.
-    // This is needed in order to display a privacy policy, which needs
-    // to be done for network-enabled apps, as per Windows Store requirements.
-    using namespace Windows::UI::ApplicationSettings;
-    SettingsPane::GetForCurrentView()->CommandsRequested +=
-        ref new TypedEventHandler<SettingsPane ^, SettingsPaneCommandsRequestedEventArgs ^>(this, &SDL_WinRTApp::OnSettingsPaneCommandsRequested);
-#endif
 }
 
 void SDL_WinRTApp::Load(Platform::String ^ entryPoint)
@@ -381,9 +307,7 @@ bool SDL_WinRTApp::ShouldWaitForAppResumeEvents()
      * by SDL_EVENT_WILL_ENTER_BACKGROUND and SDL_EVENT_DID_ENTER_BACKGROUND
      * events), then this code may be a moot point, as WinRT's
      * own event pump (aka ProcessEvents()) will pause regardless
-     * of what we do here.  This happens on Windows Phone 8, to note.
-     * Windows 8.x apps, on the other hand, may get a chance to run
-     * these.
+     * of what we do here.
      */
     if (IsSDLWindowEventPending(SDL_EVENT_WINDOW_HIDDEN)) {
         return false;
@@ -421,50 +345,6 @@ void SDL_WinRTApp::PumpEvents()
 void SDL_WinRTApp::Uninitialize()
 {
 }
-
-#if (WINAPI_FAMILY == WINAPI_FAMILY_APP) && (NTDDI_VERSION < NTDDI_WIN10)
-void SDL_WinRTApp::OnSettingsPaneCommandsRequested(
-    Windows::UI::ApplicationSettings::SettingsPane ^ p,
-    Windows::UI::ApplicationSettings::SettingsPaneCommandsRequestedEventArgs ^ args)
-{
-    using namespace Platform;
-    using namespace Windows::UI::ApplicationSettings;
-    using namespace Windows::UI::Popups;
-
-    String ^ privacyPolicyURL = nullptr;   // a URL to an app's Privacy Policy
-    String ^ privacyPolicyLabel = nullptr; // label/link text
-    const char *tmpHintValue = NULL;       // SDL_GetHint-retrieved value, used immediately
-    wchar_t *tmpStr = NULL;                // used for UTF8 to UCS2 conversion
-
-    // Setup a 'Privacy Policy' link, if one is available (via SDL_GetHint):
-    tmpHintValue = SDL_GetHint(SDL_HINT_WINRT_PRIVACY_POLICY_URL);
-    if (tmpHintValue && tmpHintValue[0] != '\0') {
-        // Convert the privacy policy's URL to UCS2:
-        tmpStr = WIN_UTF8ToString(tmpHintValue);
-        privacyPolicyURL = ref new String(tmpStr);
-        SDL_free(tmpStr);
-
-        // Optionally retrieve custom label-text for the link.  If this isn't
-        // available, a default value will be used instead.
-        tmpHintValue = SDL_GetHint(SDL_HINT_WINRT_PRIVACY_POLICY_LABEL);
-        if (tmpHintValue && tmpHintValue[0] != '\0') {
-            tmpStr = WIN_UTF8ToString(tmpHintValue);
-            privacyPolicyLabel = ref new String(tmpStr);
-            SDL_free(tmpStr);
-        } else {
-            privacyPolicyLabel = ref new String(L"Privacy Policy");
-        }
-
-        // Register the link, along with a handler to be called if and when it is
-        // clicked:
-        auto cmd = ref new SettingsCommand(L"privacyPolicy", privacyPolicyLabel,
-                                           ref new UICommandInvokedHandler([=](IUICommand ^) {
-                                               Windows::System::Launcher::LaunchUriAsync(ref new Uri(privacyPolicyURL));
-                                           }));
-        args->Request->ApplicationCommands->Append(cmd);
-    }
-}
-#endif // if (WINAPI_FAMILY == WINAPI_FAMILY_APP) && (NTDDI_VERSION < NTDDI_WIN10)
 
 void SDL_WinRTApp::OnWindowSizeChanged(CoreWindow ^ sender, WindowSizeChangedEventArgs ^ args)
 {
@@ -542,14 +422,9 @@ void SDL_WinRTApp::OnWindowActivated(CoreWindow ^ sender, WindowActivatedEventAr
                not in WinRT CoreWindow apps (as OnPointerEntered doesn't
                appear to be called after window-reactivation, at least not
                in Windows 10, Build 10586.3 (November 2015 update, non-beta).
-
-               Don't do it on WinPhone 8.0 though, as CoreWindow's 'PointerPosition'
-               property isn't available.
              */
-#if !SDL_WINAPI_FAMILY_PHONE || NTDDI_VERSION >= NTDDI_WINBLUE
             Point cursorPos = WINRT_TransformCursorPosition(window, sender->PointerPosition, TransformToSDLWindowSize);
             SDL_SendMouseMotion(0, window, SDL_GLOBAL_MOUSE_ID, false, cursorPos.X, cursorPos.Y);
-#endif
 
             // TODO, WinRT: see if the Win32 bugfix from https://hg.libsdl.org/SDL/rev/d278747da408 needs to be applied (on window activation)
             // WIN_CheckAsyncMouseRelease(data);
@@ -627,7 +502,6 @@ void SDL_WinRTApp::OnSuspending(Platform::Object ^ sender, SuspendingEventArgs ^
         SDL_SendAppEvent(SDL_EVENT_DID_ENTER_BACKGROUND);
 
         // Let the Direct3D 11 renderer prepare for the app to be backgrounded.
-        // This is necessary for Windows 8.1, possibly elsewhere in the future.
         // More details at: http://msdn.microsoft.com/en-us/library/windows/apps/Hh994929.aspx
 #ifdef SDL_VIDEO_RENDER_D3D11
         if (WINRT_GlobalSDLWindow) {
@@ -741,8 +615,7 @@ void SDL_WinRTApp::OnCharacterReceived(Windows::UI::Core::CoreWindow ^ sender, W
     WINRT_ProcessCharacterReceivedEvent(WINRT_GlobalSDLWindow, args);
 }
 
-template <typename BackButtonEventArgs>
-static void WINRT_OnBackButtonPressed(BackButtonEventArgs ^ args)
+void SDL_WinRTApp::OnBackButtonPressed(Platform::Object ^ sender, Windows::UI::Core::BackRequestedEventArgs ^ args)
 {
     SDL_SendKeyboardKey(0, SDL_GLOBAL_KEYBOARD_ID, 0, SDL_SCANCODE_AC_BACK, true);
     SDL_SendKeyboardKey(0, SDL_GLOBAL_KEYBOARD_ID, 0, SDL_SCANCODE_AC_BACK, false);
@@ -754,21 +627,6 @@ static void WINRT_OnBackButtonPressed(BackButtonEventArgs ^ args)
     }
 }
 
-#if NTDDI_VERSION >= NTDDI_WIN10
-void SDL_WinRTApp::OnBackButtonPressed(Platform::Object ^ sender, Windows::UI::Core::BackRequestedEventArgs ^ args)
-
-{
-    WINRT_OnBackButtonPressed(args);
-}
-#elif SDL_WINAPI_FAMILY_PHONE
-void SDL_WinRTApp::OnBackButtonPressed(Platform::Object ^ sender, Windows::Phone::UI::Input::BackPressedEventArgs ^ args)
-
-{
-    WINRT_OnBackButtonPressed(args);
-}
-#endif
-
-#if NTDDI_VERSION >= NTDDI_WIN10
 void SDL_WinRTApp::OnGamepadAdded(Platform::Object ^ sender, Windows::Gaming::Input::Gamepad ^ gamepad)
 {
     /* HACK ALERT: Nothing needs to be done here, as this method currently
@@ -777,4 +635,3 @@ void SDL_WinRTApp::OnGamepadAdded(Platform::Object ^ sender, Windows::Gaming::In
        Xinput-based detection to work on Xbox One.
     */
 }
-#endif
