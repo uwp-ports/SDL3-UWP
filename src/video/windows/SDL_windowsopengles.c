@@ -20,12 +20,16 @@
 */
 #include "SDL_internal.h"
 
-#if defined(SDL_VIDEO_DRIVER_WINDOWS) && defined(SDL_VIDEO_OPENGL_EGL) && !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
+#if (defined(SDL_VIDEO_DRIVER_WINDOWS) || defined(SDL_VIDEO_DRIVER_WINRT)) && defined(SDL_VIDEO_OPENGL_EGL) && !defined(SDL_PLATFORM_XBOXONE) && !defined(SDL_PLATFORM_XBOXSERIES)
 
+#ifdef SDL_PLATFORM_WINRT
+#include "../winrt/SDL_winrtvideo_cpp.h"
+#else
 #include "SDL_windowsvideo.h"
+#include "SDL_windowswindow.h"
+#endif
 #include "SDL_windowsopengles.h"
 #include "SDL_windowsopengl.h"
-#include "SDL_windowswindow.h"
 
 // EGL implementation of SDL OpenGL support
 
@@ -123,10 +127,15 @@ bool WIN_GLES_SetupWindow(SDL_VideoDevice *_this, SDL_Window *window)
     }
 
     // Create the GLES window surface
+#ifdef SDL_PLATFORM_WINRT
+    // On WinRT, hdc holds the CoreWindow
+    windowdata->egl_surface = SDL_EGL_CreateSurface(_this, window, (NativeWindowType)windowdata->hdc);
+#else
     windowdata->egl_surface = SDL_EGL_CreateSurface(_this, window, (NativeWindowType)windowdata->hwnd);
+#endif
 
     if (windowdata->egl_surface == EGL_NO_SURFACE) {
-        return SDL_SetError("Could not create GLES window surface");
+        return false; // SDL_EGL_CreateSurface should have set error
     }
 
     return WIN_GLES_MakeCurrent(_this, current_win, current_ctx);
@@ -139,4 +148,4 @@ EGLSurface WIN_GLES_GetEGLSurface(SDL_VideoDevice *_this, SDL_Window *window)
     return windowdata->egl_surface;
 }
 
-#endif // SDL_VIDEO_DRIVER_WINDOWS && SDL_VIDEO_OPENGL_EGL
+#endif // (SDL_VIDEO_DRIVER_WINDOWS || SDL_VIDEO_DRIVER_WINRT) && SDL_VIDEO_OPENGL_EGL

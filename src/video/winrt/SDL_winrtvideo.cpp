@@ -58,6 +58,7 @@ extern "C" {
 #include "../SDL_pixels_c.h"
 #include "../SDL_sysvideo.h"
 #include "../windows/SDL_windowsopengl.h"
+#include "../windows/SDL_windowsopengles.h"
 #include "SDL_winrtmessagebox.h"
 }
 
@@ -263,6 +264,26 @@ static SDL_VideoDevice *WINRT_CreateDevice(void)
     device->GL_GetSwapInterval = WIN_GL_GetSwapInterval;
     device->GL_SwapWindow = WIN_GL_SwapWindow;
     device->GL_DestroyContext = WIN_GL_DestroyContext;
+    device->GL_GetEGLSurface = NULL;
+#endif
+#ifdef SDL_VIDEO_OPENGL_EGL
+#ifdef SDL_VIDEO_OPENGL_WGL
+    if (SDL_GetHintBoolean(SDL_HINT_VIDEO_FORCE_EGL, false)) {
+#endif
+        // Use EGL based functions
+        device->GL_LoadLibrary = WIN_GLES_LoadLibrary;
+        device->GL_GetProcAddress = WIN_GLES_GetProcAddress;
+        device->GL_UnloadLibrary = WIN_GLES_UnloadLibrary;
+        device->GL_CreateContext = WIN_GLES_CreateContext;
+        device->GL_MakeCurrent = WIN_GLES_MakeCurrent;
+        device->GL_SetSwapInterval = WIN_GLES_SetSwapInterval;
+        device->GL_GetSwapInterval = WIN_GLES_GetSwapInterval;
+        device->GL_SwapWindow = WIN_GLES_SwapWindow;
+        device->GL_DestroyContext = WIN_GLES_DestroyContext;
+        device->GL_GetEGLSurface = WIN_GLES_GetEGLSurface;
+#ifdef SDL_VIDEO_OPENGL_WGL
+    }
+#endif
 #endif
     device->free = WINRT_DeleteDevice;
 
@@ -669,6 +690,10 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
         return SDL_SetError("WinRT only supports one window");
     }
 
+    if (WINRT_XAMLWasEnabled && (window->flags & SDL_WINDOW_OPENGL)) {
+        return SDL_SetError("OpenGL is not supported with XAML");
+    }
+
     SDL_WindowData *data = new SDL_WindowData; // use 'new' here as SDL_WindowData may use WinRT/C++ types
     if (!data) {
         return SDL_OutOfMemory();
@@ -696,7 +721,7 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
     // Make note of the requested window flags, before they start getting changed.
     const SDL_WindowFlags requestedFlags = window->flags;
 
-#ifdef SDL_VIDEO_OPENGL_WGL
+#if defined(SDL_VIDEO_OPENGL_WGL) || defined(SDL_VIDEO_OPENGL_EGL)
     data->hdc = (HDC)data->coreWindow.Get();
 #endif
 
@@ -760,6 +785,24 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
             SDL_SetKeyboardFocus(window);
         }
     }
+
+#ifdef SDL_VIDEO_OPENGL_ES2
+    if ((requestedFlags & SDL_WINDOW_OPENGL) &&
+        (_this->gl_config.profile_mask == SDL_GL_CONTEXT_PROFILE_ES ||
+         SDL_GetHintBoolean(SDL_HINT_VIDEO_FORCE_EGL, false))
+#ifdef SDL_VIDEO_OPENGL_WGL
+        && (!_this->gl_data || WIN_GL_UseEGL(_this))
+#endif
+    ) {
+#ifdef SDL_VIDEO_OPENGL_EGL
+        if (!WIN_GLES_SetupWindow(_this, window)) {
+            return false;
+        }
+#else
+        return SDL_SetError("Could not create GLES window surface (EGL support not configured)");
+#endif
+    }
+#endif
 
     /* Make sure the WinRT app's IFramworkView can post events on
        behalf of SDL:

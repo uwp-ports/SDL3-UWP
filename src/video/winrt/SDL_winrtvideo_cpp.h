@@ -31,6 +31,7 @@
 extern "C" {
 #endif
 #include "../SDL_sysvideo.h"
+#include "../SDL_egl_c.h"
 #ifdef __cplusplus_winrt
 }
 #endif
@@ -96,8 +97,12 @@ extern "C" void WINRT_TVOutputOverrideGetWindowSize(int *w, int *h);
 // Internal window data
 struct SDL_WindowData
 {
-#ifdef SDL_VIDEO_OPENGL_WGL
+    // Keep the GL fields first so they can be accessed from C.
+#if defined(SDL_VIDEO_OPENGL_WGL) || defined(SDL_VIDEO_OPENGL_EGL)
     HDC hdc;
+#endif
+#ifdef SDL_VIDEO_OPENGL_EGL
+    EGLSurface egl_surface;
 #endif
     SDL_Window *sdlWindow;
 #ifdef __cplusplus_winrt

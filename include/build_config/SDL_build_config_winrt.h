@@ -184,6 +184,9 @@
 #define SDL_VIDEO_OPENGL     1
 #define SDL_VIDEO_RENDER_OGL 1
 #define SDL_VIDEO_OPENGL_WGL 1
+#define SDL_VIDEO_RENDER_OGL_ES2 1
+#define SDL_VIDEO_OPENGL_ES2 1
+#define SDL_VIDEO_OPENGL_EGL 1
 
 /* Enable system power support */
 #define SDL_POWER_WINRT 1
