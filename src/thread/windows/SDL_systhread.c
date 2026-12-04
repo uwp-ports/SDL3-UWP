@@ -92,6 +92,7 @@ bool SDL_SYS_CreateThread(SDL_Thread *thread,
     return true;
 }
 
+#ifndef SDL_PLATFORM_WINRT
 #pragma pack(push, 8)
 typedef struct tagTHREADNAME_INFO
 {
@@ -112,10 +113,19 @@ static LONG NTAPI EmptyVectoredExceptionHandler(EXCEPTION_POINTERS *info)
 }
 
 typedef HRESULT (WINAPI *pfnSetThreadDescription)(HANDLE, PCWSTR);
+#endif
 
 void SDL_SYS_SetupThread(const char *name)
 {
     if (name) {
+#ifdef SDL_PLATFORM_WINRT
+        // UWP doesn't support vectored exception handlers, so use SetThreadDescription() directly.
+        WCHAR *strw = WIN_UTF8ToStringW(name);
+        if (strw) {
+            SetThreadDescription(GetCurrentThread(), strw);
+            SDL_free(strw);
+        }
+#else
         PVOID exceptionHandlerHandle;
         static pfnSetThreadDescription pSetThreadDescription = NULL;
         static HMODULE kernel32 = NULL;
@@ -159,6 +169,7 @@ void SDL_SYS_SetupThread(const char *name)
             RaiseException(SDL_DEBUGGER_NAME_EXCEPTION_CODE, 0, sizeof(inf) / sizeof(ULONG_PTR), (const ULONG_PTR *)&inf);
             RemoveVectoredExceptionHandler(exceptionHandlerHandle);
         }
+#endif
     }
 }
 
