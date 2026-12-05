@@ -498,7 +498,6 @@
 #cmakedefine SDL_POWER_ANDROID 1
 #cmakedefine SDL_POWER_LINUX 1
 #cmakedefine SDL_POWER_WINDOWS 1
-#cmakedefine SDL_POWER_WINRT 1
 #cmakedefine SDL_POWER_MACOSX 1
 #cmakedefine SDL_POWER_UIKIT 1
 #cmakedefine SDL_POWER_HAIKU 1

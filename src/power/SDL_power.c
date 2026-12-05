@@ -47,7 +47,7 @@ static SDL_GetPowerInfo_Impl implementations[] = {
     SDL_GetPowerInfo_Linux_proc_acpi,
     SDL_GetPowerInfo_Linux_proc_apm,
 #endif
-#ifdef SDL_POWER_WINDOWS // handles Win32, Win64, PocketPC.
+#ifdef SDL_POWER_WINDOWS // handles Win32, Win64, WinRT, PocketPC.
     SDL_GetPowerInfo_Windows,
 #endif
 #ifdef SDL_POWER_UIKIT // handles iPhone/iPad/etc
@@ -70,9 +70,6 @@ static SDL_GetPowerInfo_Impl implementations[] = {
 #endif
 #ifdef SDL_POWER_N3DS // handles N3DS.
     SDL_GetPowerInfo_N3DS,
-#endif
-#ifdef SDL_POWER_WINRT // handles WinRT
-    SDL_GetPowerInfo_WinRT,
 #endif
 #ifdef SDL_POWER_EMSCRIPTEN // handles Emscripten
     SDL_GetPowerInfo_Emscripten,

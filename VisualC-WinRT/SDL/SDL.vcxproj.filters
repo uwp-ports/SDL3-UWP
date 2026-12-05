@@ -669,7 +669,7 @@
     <ClCompile Include="..\..\src\power\SDL_power.c">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\power\winrt\SDL_syspower.cpp">
+    <ClCompile Include="..\..\src\power\windows\SDL_syspower.c">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\render\direct3d11\SDL_render_d3d11.c">
@@ -759,7 +759,7 @@
     <ClCompile Include="..\..\src\locale\SDL_locale.c">
       <Filter>Source Files</Filter>
     </ClCompile>
-    <ClCompile Include="..\..\src\locale\winrt\SDL_syslocale.c">
+    <ClCompile Include="..\..\src\locale\windows\SDL_syslocale.c">
       <Filter>Source Files</Filter>
     </ClCompile>
     <ClCompile Include="..\..\src\stdlib\SDL_crc16.c">

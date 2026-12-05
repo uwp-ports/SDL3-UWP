@@ -189,7 +189,7 @@
 #define SDL_VIDEO_OPENGL_EGL 1
 
 /* Enable system power support */
-#define SDL_POWER_WINRT 1
+#define SDL_POWER_WINDOWS 1
 
 /* Enable filesystem support */
 #define SDL_FILESYSTEM_WINDOWS  1
