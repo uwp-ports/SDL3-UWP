@@ -153,14 +153,6 @@ extern "C" char *SDL_SYS_GetPrefPath(const char *org, const char *app)
     size_t new_wpath_len = 0;
     BOOL api_result = FALSE;
 
-    if (!app) {
-        SDL_InvalidParamError("app");
-        return NULL;
-    }
-    if (!org) {
-        org = "";
-    }
-
     srcPath = SDL_GetWinRTFSPathUNICODE(SDL_WINRT_PATH_LOCAL_FOLDER);
     if (!srcPath) {
         SDL_SetError("Unable to find a source path");
@@ -196,8 +188,8 @@ extern "C" char *SDL_SYS_GetPrefPath(const char *org, const char *app)
     if (*worg) {
         SDL_wcslcat(path, L"\\", new_wpath_len + 1);
         SDL_wcslcat(path, worg, new_wpath_len + 1);
-        SDL_free(worg);
     }
+    SDL_free(worg);
 
     api_result = CreateDirectoryW(path, NULL);
     if (api_result == FALSE) {
@@ -243,7 +235,7 @@ char *SDL_SYS_GetUserFolder(SDL_Folder folder)
         CASEPATH(SDL_FOLDER_TEMPLATES, Templates);
         CASEPATH(SDL_FOLDER_VIDEOS, Videos);
         #undef CASEPATH
-        #define UNSUPPPORTED_CASEPATH(sym) SDL_SetError("The %s folder is unsupported on WinRT", #sym); return NULL;
+        #define UNSUPPPORTED_CASEPATH(sym) case sym: SDL_SetError("The %s folder is unsupported on WinRT", #sym); return NULL;
         UNSUPPPORTED_CASEPATH(SDL_FOLDER_PUBLICSHARE);
         UNSUPPPORTED_CASEPATH(SDL_FOLDER_SAVEDGAMES);
         #undef UNSUPPPORTED_CASEPATH
