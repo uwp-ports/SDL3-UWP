@@ -20,24 +20,60 @@
 */
 #include "SDL_internal.h"
 
+#include "../../core/winrt/SDL_winrtapp_common.h"
 #include "../../core/winrt/SDL_winrtapp_direct3d.h"
 #include "../../core/winrt/SDL_winrtapp_xaml.h"
 
 #include <wrl.h>
 
 extern "C"
-int SDL_RunApp(int, char**, SDL_main_func mainFunction, void * xamlBackgroundPanel)
+int SDL_RunApp(int argc, char **argv, SDL_main_func mainFunction, void * xamlBackgroundPanel)
 {
     if (xamlBackgroundPanel) {
-        if (!SDL_WinRTInitXAMLApp(mainFunction, xamlBackgroundPanel)) {
-            return 1;
+        // Copy argv since main() may run after SDL_RunApp() returns.
+        // Use HeapAlloc() since the SDL allocator can change.
+        char **xaml_argv = NULL;
+        if (argv) {
+            size_t argdata_size = 0;
+            for (int i = 0; i < argc; ++i) {
+                argdata_size += SDL_strlen(argv[i]) + 1;
+            }
+
+            xaml_argv = (char **)HeapAlloc(GetProcessHeap(), 0, (argc + 1) * sizeof(*argv) + argdata_size);
+            if (!xaml_argv) {
+                SDL_OutOfMemory();
+                return -1;
+            }
+
+            char *argdata = (char *)(xaml_argv + argc + 1);
+            for (int i = 0; i < argc; ++i) {
+                const size_t len = SDL_strlen(argv[i]) + 1;
+                SDL_memcpy(argdata, argv[i], len);
+                xaml_argv[i] = argdata;
+                argdata += len;
+            }
+            xaml_argv[argc] = NULL;
         }
+
+        if (!SDL_WinRTInitXAMLApp(mainFunction, xamlBackgroundPanel)) {
+            if (xaml_argv) {
+                HeapFree(GetProcessHeap(), 0, xaml_argv);
+            }
+            return -1;
+        }
+
+        // The XAML app thread isn't started until after we return.
+        WINRT_SDLAppArgc = argc;
+        WINRT_SDLAppArgv = xaml_argv;
     } else {
         if (FAILED(Windows::Foundation::Initialize(RO_INIT_MULTITHREADED))) {
-            return 1;
+            return -1;
         }
+
+        WINRT_SDLAppArgc = argc;
+        WINRT_SDLAppArgv = argv;
         if (!SDL_WinRTInitNonXAMLApp(mainFunction)) {
-            return 1;
+            return -1;
         }
     }
     return 0;

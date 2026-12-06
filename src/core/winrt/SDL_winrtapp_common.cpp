@@ -27,6 +27,8 @@
 #endif
 
 int (*WINRT_SDLAppEntryPoint)(int, char **) = NULL;
+int WINRT_SDLAppArgc = 0;
+char **WINRT_SDLAppArgv = NULL;
 
 extern "C"
 SDL_WinRT_DeviceFamily SDL_GetWinRTDeviceFamily()

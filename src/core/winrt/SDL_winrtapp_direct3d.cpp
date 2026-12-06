@@ -42,6 +42,7 @@ extern "C" {
 #include "../../events/SDL_windowevents_c.h"
 #include "../../render/SDL_sysrender.h"
 #include "../windows/SDL_windows.h"
+#include "../../main/SDL_main_callbacks.h"
 }
 
 #include "../../video/winrt/SDL_winrtevents_c.h"
@@ -259,20 +260,9 @@ void SDL_WinRTApp::Load(Platform::String ^ entryPoint)
 
 void SDL_WinRTApp::Run()
 {
-    SDL_SetMainReady();
     if (WINRT_SDLAppEntryPoint) {
-        // TODO, WinRT: pass the C-style main() a reasonably realistic
-        // representation of command line arguments.
-        int argc = 1;
-        char **argv = (char **)SDL_malloc(2 * sizeof(*argv));
-        if (!argv) {
-            return;
-        }
-        argv[0] = SDL_strdup("WinRTApp");
-        argv[1] = NULL;
-        WINRT_SDLAppEntryPoint(argc, argv);
-        SDL_free(argv[0]);
-        SDL_free(argv);
+        // CoreApplication::Run() never returns to SDL_RunApp(), so ignore the return value.
+        SDL_CallMainFunction(WINRT_SDLAppArgc, WINRT_SDLAppArgv, WINRT_SDLAppEntryPoint);
     }
 
     // Return to the frontend that launched us (e.g. RetroPass), if it asked for that.

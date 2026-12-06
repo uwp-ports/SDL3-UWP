@@ -28,4 +28,8 @@
  */
 extern int (*WINRT_SDLAppEntryPoint)(int, char **);
 
+// Arguments passed to SDL_RunApp().
+extern int WINRT_SDLAppArgc;
+extern char **WINRT_SDLAppArgv;
+
 #endif // SDL_winrtapp_common_h_

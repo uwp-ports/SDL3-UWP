@@ -41,6 +41,7 @@ extern "C" {
 #include "../../thread/SDL_systhread.h"
 #include "../SDL_sysvideo.h"
 #include "../../events/SDL_events_c.h"
+#include "../../main/SDL_main_callbacks.h"
 }
 
 // Forward declarations
@@ -89,11 +90,14 @@ static void WINRT_YieldXAMLThread()
 
 static int WINRT_XAMLThreadMain(void *userdata)
 {
-    // TODO, WinRT: pass the C-style main() a reasonably realistic
-    // representation of command line arguments.
-    int argc = 0;
-    char **argv = NULL;
-    return WINRT_SDLAppEntryPoint(argc, argv);
+    const int result = SDL_CallMainFunction(WINRT_SDLAppArgc, WINRT_SDLAppArgv, WINRT_SDLAppEntryPoint);
+
+    // This was allocated by SDL_RunApp()
+    if (WINRT_SDLAppArgv) {
+        HeapFree(GetProcessHeap(), 0, WINRT_SDLAppArgv);
+        WINRT_SDLAppArgv = NULL;
+    }
+    return result;
 }
 
 void WINRT_CycleXAMLThread(void)
