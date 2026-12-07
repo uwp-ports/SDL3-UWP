@@ -31,7 +31,11 @@ extern "C" {
 #include "../SDL_sysvideo.h"
 
 extern void WINRT_InitTouch(SDL_VideoDevice *_this);
+extern void WINRT_InitEvents(SDL_VideoDevice *_this);
+extern void WINRT_QuitEvents(SDL_VideoDevice *_this);
 extern void WINRT_PumpEvents(void);
+extern int WINRT_WaitEventTimeout(SDL_VideoDevice *_this, Sint64 timeoutNS);
+extern void WINRT_SendWakeupEvent(SDL_VideoDevice *_this, SDL_Window *window);
 
 #ifdef __cplusplus
 }

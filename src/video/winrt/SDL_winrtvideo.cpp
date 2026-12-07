@@ -246,6 +246,8 @@ static SDL_VideoDevice *WINRT_CreateDevice(void)
     device->SetWindowFullscreen = WINRT_SetWindowFullscreen;
     device->DestroyWindow = WINRT_DestroyWindow;
     device->SetDisplayMode = WINRT_SetDisplayMode;
+    device->WaitEventTimeout = WINRT_WaitEventTimeout;
+    device->SendWakeupEvent = WINRT_SendWakeupEvent;
     device->SuspendScreenSaver = WINRT_SuspendScreenSaver;
 
     device->HasScreenKeyboardSupport = WINRT_HasScreenKeyboardSupport;
@@ -370,6 +372,7 @@ bool WINRT_VideoInit(SDL_VideoDevice *_this)
     // TODO, WinRT: see if an app's default orientation can be found out via WinRT API(s), then set the initial value of SDL_HINT_ORIENTATIONS accordingly.
     SDL_AddHintCallback(SDL_HINT_ORIENTATIONS, WINRT_SetDisplayOrientationsPreference, NULL);
 
+    WINRT_InitEvents(_this);
     WINRT_InitMouse(_this);
     WINRT_InitTouch(_this);
     WINRT_InitGameBar(_this);
@@ -610,6 +613,7 @@ void WINRT_VideoQuit(SDL_VideoDevice *_this)
     }
     WINRT_QuitGameBar(_this);
     WINRT_QuitMouse(_this);
+    WINRT_QuitEvents(_this);
 }
 
 static const SDL_WindowFlags WINRT_DetectableFlags = SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIDDEN | SDL_WINDOW_MOUSE_FOCUS;

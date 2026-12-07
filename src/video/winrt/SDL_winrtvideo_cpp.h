@@ -53,6 +53,13 @@ struct SDL_VideoData
      * It's casted to 'IUnknown *', to help with building SDL.
      */
     IUnknown *displayRequest;
+
+    /* CoreDispatcher for the UI thread.
+     * Stored as an IUnknown pointer.
+     */
+    IUnknown *dispatcher;
+    HANDLE wakeup_timer;
+    PTP_WAIT wakeup_wait;
 };
 
 /* The global, WinRT, SDL Window.

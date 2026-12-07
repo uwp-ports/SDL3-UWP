@@ -38,6 +38,8 @@ ref class SDL_WinRTApp sealed : public Windows::ApplicationModel::Core::IFramewo
         // SDL-specific methods
         void
         PumpEvents();
+        bool 
+        WaitForEvents();
 
   protected:
     bool ShouldWaitForAppResumeEvents();

@@ -332,6 +332,17 @@ void SDL_WinRTApp::PumpEvents()
     }
 }
 
+bool SDL_WinRTApp::WaitForEvents()
+{
+    if (m_windowClosed) {
+        return false;
+    }
+    
+    /* Wait for at least one event, then process any remaining events. */
+    CoreWindow::GetForCurrentThread()->Dispatcher->ProcessEvents(CoreProcessEventsOption::ProcessOneAndAllPending);
+    return true;
+}
+
 void SDL_WinRTApp::Uninitialize()
 {
 }

@@ -33,6 +33,7 @@ using Windows::UI::Core::CoreCursor;
  * SDL includes:
  */
 #include "SDL_winrtevents_c.h"
+#include "SDL_winrtvideo_cpp.h"
 #include "../../core/winrt/SDL_winrtapp_common.h"
 #include "../../core/winrt/SDL_winrtapp_direct3d.h"
 #include "../../core/winrt/SDL_winrtapp_xaml.h"
@@ -55,6 +56,86 @@ void WINRT_PumpEvents(void)
         SDL_WinRTGlobalApp->PumpEvents();
     } else if (WINRT_XAMLWasEnabled) {
         WINRT_YieldXAMLThread();
+    }
+}
+
+static void CALLBACK WINRT_WakeupCallback(PTP_CALLBACK_INSTANCE instance, PVOID context, PTP_WAIT wait, TP_WAIT_RESULT result)
+{
+    WINRT_SendWakeupEvent((SDL_VideoDevice *)context, NULL);
+}
+
+void WINRT_InitEvents(SDL_VideoDevice *_this)
+{
+    SDL_VideoData *data = _this->internal;
+
+    if (!SDL_WinRTGlobalApp) {
+        return;
+    }
+
+    CoreDispatcher ^ dispatcher = CoreWindow::GetForCurrentThread()->Dispatcher;
+    data->dispatcher = reinterpret_cast<IUnknown *>(dispatcher);
+    data->dispatcher->AddRef();
+
+    data->wakeup_timer = CreateWaitableTimerExW(NULL, NULL, CREATE_WAITABLE_TIMER_MANUAL_RESET | CREATE_WAITABLE_TIMER_HIGH_RESOLUTION, TIMER_ALL_ACCESS);
+    if (data->wakeup_timer) {
+        data->wakeup_wait = CreateThreadpoolWait(WINRT_WakeupCallback, _this, NULL);
+    }
+}
+
+void WINRT_QuitEvents(SDL_VideoDevice *_this)
+{
+    SDL_VideoData *data = _this->internal;
+
+    if (data->wakeup_wait) {
+        CloseThreadpoolWait(data->wakeup_wait);
+        data->wakeup_wait = NULL;
+    }
+    if (data->wakeup_timer) {
+        CloseHandle(data->wakeup_timer);
+        data->wakeup_timer = NULL;
+    }
+    if (data->dispatcher) {
+        data->dispatcher->Release();
+        data->dispatcher = NULL;
+    }
+}
+
+int WINRT_WaitEventTimeout(SDL_VideoDevice *_this, Sint64 timeoutNS)
+{
+    SDL_VideoData *data = _this->internal;
+    int result;
+
+    if (!data->wakeup_wait) {
+        // Fall back to polling
+        return -1;
+    }
+
+    if (timeoutNS >= 0) {
+        LARGE_INTEGER due_time;
+        due_time.QuadPart = -((LONGLONG)timeoutNS / 100);
+        if (!SetWaitableTimerEx(data->wakeup_timer, &due_time, 0, NULL, NULL, NULL, 0)) {
+            return -1;
+        }
+        SetThreadpoolWait(data->wakeup_wait, data->wakeup_timer, NULL);
+    }
+
+    // Check for pending events even if the timer expired
+    result = SDL_WinRTGlobalApp->WaitForEvents() ? 1 : -1;
+
+    if (timeoutNS >= 0) {
+        SetThreadpoolWait(data->wakeup_wait, NULL, NULL);
+        WaitForThreadpoolWaitCallbacks(data->wakeup_wait, TRUE);
+    }
+    return result;
+}
+
+void WINRT_SendWakeupEvent(SDL_VideoDevice *_this, SDL_Window *window)
+{
+    SDL_VideoData *data = _this->internal;
+
+    if (data->dispatcher) {
+        CoreDispatcher ^ dispatcher = reinterpret_cast<CoreDispatcher ^>(data->dispatcher);
+        dispatcher->RunAsync(CoreDispatcherPriority::Normal, ref new DispatchedHandler([]() {}));
     }
 }
 
