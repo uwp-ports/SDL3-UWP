@@ -68,10 +68,6 @@ struct SDL_VideoData
 */
 extern SDL_Window *WINRT_GlobalSDLWindow;
 
-/* Updates one or more SDL_Window flags, by querying the OS' native windowing APIs.
-   SDL_Window flags that can be updated should be specified in 'mask'.
-*/
-extern void WINRT_UpdateWindowFlags(SDL_Window *window, SDL_WindowFlags mask);
 #ifdef SDL_VIDEO_OPENGL_WGL
 // Get the CoreWindow for the calling thread.
 #ifdef __cplusplus
@@ -80,7 +76,6 @@ extern "C"
 HWND WINRT_GetCoreWindowHandle(void);
 #endif
 #ifdef __cplusplus_winrt
-extern "C" SDL_WindowFlags WINRT_DetectWindowFlags(SDL_Window *window); // detects flags w/o applying them
 extern "C" bool WINRT_TVOutputSizeOverridesActive(void);
 extern "C" void WINRT_TVOutputOverrideGetWindowSize(int *w, int *h);
 #endif

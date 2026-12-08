@@ -243,7 +243,6 @@ static SDL_VideoDevice *WINRT_CreateDevice(void)
     device->CreateSDLWindow = WINRT_CreateWindow;
     device->SetWindowSize = WINRT_SetWindowSize;
     device->GetWindowSizeInPixels = WINRT_GetWindowSizeInPixels;
-    device->SetWindowFullscreen = WINRT_SetWindowFullscreen;
     device->DestroyWindow = WINRT_DestroyWindow;
     device->SetDisplayMode = WINRT_SetDisplayMode;
     device->WaitEventTimeout = WINRT_WaitEventTimeout;
@@ -288,6 +287,13 @@ static SDL_VideoDevice *WINRT_CreateDevice(void)
 #endif
 #endif
     device->free = WINRT_DeleteDevice;
+
+    device->device_caps = VIDEO_DEVICE_CAPS_SENDS_FULLSCREEN_DIMENSIONS;
+    if (SDL_GetWinRTDeviceFamily() == SDL_WINRT_DEVICEFAMILY_XBOX) {
+        device->device_caps |= VIDEO_DEVICE_CAPS_FULLSCREEN_ONLY;
+    } else {
+        device->SetWindowFullscreen = WINRT_SetWindowFullscreen;
+    }
 
     return device;
 }
@@ -616,69 +622,6 @@ void WINRT_VideoQuit(SDL_VideoDevice *_this)
     WINRT_QuitEvents(_this);
 }
 
-static const SDL_WindowFlags WINRT_DetectableFlags = SDL_WINDOW_MAXIMIZED | SDL_WINDOW_FULLSCREEN | SDL_WINDOW_HIDDEN | SDL_WINDOW_MOUSE_FOCUS;
-
-extern "C" SDL_WindowFlags
-WINRT_DetectWindowFlags(SDL_Window *window)
-{
-    SDL_WindowFlags latestFlags = 0;
-    SDL_WindowData *data = window->internal;
-    bool is_fullscreen = false;
-
-    if (data->appView) {
-        is_fullscreen = data->appView->IsFullScreenMode;
-    }
-
-    if (data->coreWindow.Get()) {
-        if (is_fullscreen) {
-            SDL_VideoDisplay *display = SDL_GetVideoDisplayForWindow(window);
-            int w = WINRT_DIPS_TO_PHYSICAL_PIXELS(data->coreWindow->Bounds.Width);
-            int h = WINRT_DIPS_TO_PHYSICAL_PIXELS(data->coreWindow->Bounds.Height);
-
-            // Rotate the window size.  This is needed to properly calculate
-            // fullscreen vs. maximized.
-            const DisplayOrientations currentOrientation = WINRT_DISPLAY_PROPERTY(CurrentOrientation);
-            switch (currentOrientation) {
-            case DisplayOrientations::Portrait:
-            case DisplayOrientations::PortraitFlipped:
-            {
-                int tmp = w;
-                w = h;
-                h = tmp;
-            } break;
-            }
-
-            if (display->desktop_mode.w != w || display->desktop_mode.h != h) {
-                latestFlags |= SDL_WINDOW_MAXIMIZED;
-            } else {
-                latestFlags |= SDL_WINDOW_FULLSCREEN;
-            }
-        }
-
-        if (data->coreWindow->Visible) {
-            latestFlags &= ~SDL_WINDOW_HIDDEN;
-        } else {
-            latestFlags |= SDL_WINDOW_HIDDEN;
-        }
-
-        if (data->coreWindow->Visible && data->coreWindow->Bounds.Contains(data->coreWindow->PointerPosition)) {
-            latestFlags |= SDL_WINDOW_MOUSE_FOCUS;
-        }
-    }
-
-    return latestFlags;
-}
-
-// TODO, WinRT: consider removing WINRT_UpdateWindowFlags, and just calling WINRT_DetectWindowFlags as-appropriate (with appropriate calls to SDL_SendWindowEvent)
-void WINRT_UpdateWindowFlags(SDL_Window *window, SDL_WindowFlags mask)
-{
-    mask &= WINRT_DetectableFlags;
-    if (window) {
-        SDL_WindowFlags apply = WINRT_DetectWindowFlags(window);
-        window->flags = (window->flags & ~mask) | (apply & mask);
-    }
-}
-
 #ifdef SDL_VIDEO_OPENGL_WGL
 extern "C" HWND WINRT_GetCoreWindowHandle(void)
 {
@@ -722,24 +665,11 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
         SDL_SetPointerProperty(SDL_GetWindowProperties(window), SDL_PROP_WINDOW_WINRT_SWAPCHAIN_BACKGROUND_PANEL_POINTER, WINRT_GetSwapChainBackgroundPanelNative());
     }
 
-    // Make note of the requested window flags, before they start getting changed.
-    const SDL_WindowFlags requestedFlags = window->flags;
-
 #if defined(SDL_VIDEO_OPENGL_WGL) || defined(SDL_VIDEO_OPENGL_EGL)
     data->hdc = (HDC)data->coreWindow.Get();
 #endif
 
-    // Determine as many flags dynamically, as possible.
-    window->flags =
-        SDL_WINDOW_BORDERLESS |
-        SDL_WINDOW_RESIZABLE;
-
-#ifdef SDL_VIDEO_OPENGL_WGL
-    // Only set SDL_WINDOW_OPENGL if it was requested.
-    if (requestedFlags & SDL_WINDOW_OPENGL) {
-        window->flags |= SDL_WINDOW_OPENGL;
-    }
-#endif
+    window->flags |= SDL_WINDOW_BORDERLESS | SDL_WINDOW_RESIZABLE;
 
     if (WINRT_XAMLWasEnabled) {
         // TODO, WinRT: set SDL_Window size, maybe position too, from XAML control
@@ -764,7 +694,7 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
            mode apps, try this.
         */
         bool didSetSize = false;
-        if ((requestedFlags & SDL_WINDOW_FULLSCREEN) == 0) {
+        if (!(window->pending_flags & SDL_WINDOW_FULLSCREEN)) {
             const Windows::Foundation::Size size((float)window->w, (float)window->h);
             didSetSize = data->appView->TryResizeView(size);
         }
@@ -780,18 +710,13 @@ bool WINRT_CreateWindow(SDL_VideoDevice *_this, SDL_Window *window, SDL_Properti
             WINRT_TVOutputOverrideGetWindowSize(&window->w, &window->h);
         }
 
-        WINRT_UpdateWindowFlags(
-            window,
-            0xffffffff // Update any window flag(s) that WINRT_UpdateWindow can handle
-        );
-
         if (data->coreWindow->ActivationMode != CoreWindowActivationMode::Deactivated) {
             SDL_SetKeyboardFocus(window);
         }
     }
 
 #ifdef SDL_VIDEO_OPENGL_ES2
-    if ((requestedFlags & SDL_WINDOW_OPENGL) &&
+    if ((window->flags & SDL_WINDOW_OPENGL) &&
         (_this->gl_config.profile_mask == SDL_GL_CONTEXT_PROFILE_ES ||
          SDL_GetHintBoolean(SDL_HINT_VIDEO_FORCE_EGL, false))
 #ifdef SDL_VIDEO_OPENGL_WGL
@@ -821,27 +746,24 @@ void WINRT_SetWindowSize(SDL_VideoDevice *_this, SDL_Window *window)
 {
     SDL_WindowData *data = window->internal;
     const Windows::Foundation::Size size((float)window->floating.w, (float)window->floating.h);
-    if (data->appView->TryResizeView(size)) {
-        SDL_SendWindowEvent(window, SDL_EVENT_WINDOW_RESIZED, window->floating.w, window->floating.h);
-    }
+    data->appView->TryResizeView(size);
 }
 
 SDL_FullscreenResult WINRT_SetWindowFullscreen(SDL_VideoDevice *_this, SDL_Window *window, SDL_VideoDisplay *display, SDL_FullscreenOp fullscreen)
 {
     SDL_WindowData *data = window->internal;
-    if (data->coreWindow->ActivationMode != CoreWindowActivationMode::Deactivated) {
-        if (fullscreen) {
-            if (!data->appView->IsFullScreenMode) {
-                if (data->appView->TryEnterFullScreenMode()) {
-                    return SDL_FULLSCREEN_SUCCEEDED;
-                } else {
-                    return SDL_FULLSCREEN_FAILED;
-                }
+    if (fullscreen) {
+        if (!data->appView->IsFullScreenMode) {
+            if (data->appView->TryEnterFullScreenMode()) {
+                return SDL_FULLSCREEN_PENDING;
+            } else {
+                return SDL_FULLSCREEN_FAILED;
             }
-        } else {
-            if (data->appView->IsFullScreenMode) {
-                data->appView->ExitFullScreenMode();
-            }
+        }
+    } else {
+        if (data->appView->IsFullScreenMode) {
+            data->appView->ExitFullScreenMode();
+            return SDL_FULLSCREEN_PENDING;
         }
     }
 
