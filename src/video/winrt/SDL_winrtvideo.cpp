@@ -71,7 +71,6 @@ extern "C" {
 
 // Initialization/Query functions
 static bool WINRT_VideoInit(SDL_VideoDevice *_this);
-static bool WINRT_InitModes(SDL_VideoDevice *_this);
 static bool WINRT_SetDisplayMode(SDL_VideoDevice *_this, SDL_VideoDisplay *display, SDL_DisplayMode *mode);
 static void WINRT_VideoQuit(SDL_VideoDevice *_this);
 
@@ -175,8 +174,8 @@ static void WINRT_ApplyOutputSizeToDisplay(SDL_VideoDisplay *display)
     if (!WINRT_CachedOutputValid) {
         return;
     }
-    const int ow = WINRT_CachedOutputWidth;
-    const int oh = WINRT_CachedOutputHeight;
+    int ow, oh;
+    WINRT_TVOutputOverrideGetWindowSize(&ow, &oh);
     display->desktop_mode.w = ow;
     display->desktop_mode.h = oh;
     for (int i = 0; i < display->num_fullscreen_modes; ++i) {
@@ -203,8 +202,8 @@ static void WINRT_GetWindowSizeInPixels(SDL_VideoDevice *_this, SDL_Window *wind
         *w = WINRT_CachedOutputWidth;
         *h = WINRT_CachedOutputHeight;
     } else {
-        *w = window->w;
-        *h = window->h;
+        *w = WINRT_DIPS_TO_PHYSICAL_PIXELS(window->w);
+        *h = WINRT_DIPS_TO_PHYSICAL_PIXELS(window->h);
     }
 }
 
@@ -399,11 +398,29 @@ extern "C" SDL_PixelFormat D3D11_DXGIFormatToSDLPixelFormat(DXGI_FORMAT dxgiForm
 static void WINRT_DXGIModeToSDLDisplayMode(const DXGI_MODE_DESC *dxgiMode, SDL_DisplayMode *sdlMode)
 {
     SDL_zerop(sdlMode);
-    sdlMode->w = dxgiMode->Width;
-    sdlMode->h = dxgiMode->Height;
+    sdlMode->w = (int)SDL_floorf(WINRT_PHYSICAL_PIXELS_TO_DIPS(dxgiMode->Width));
+    sdlMode->h = (int)SDL_floorf(WINRT_PHYSICAL_PIXELS_TO_DIPS(dxgiMode->Height));
+    sdlMode->pixel_density = WINRT_DISPLAY_PROPERTY(LogicalDpi) / 96.0f;
     sdlMode->refresh_rate_numerator = dxgiMode->RefreshRate.Numerator;
     sdlMode->refresh_rate_denominator = dxgiMode->RefreshRate.Denominator;
     sdlMode->format = D3D11_DXGIFormatToSDLPixelFormat(dxgiMode->Format);
+}
+
+static bool WINRT_AddDisplay(SDL_VideoDevice *_this, SDL_VideoDisplay *display)
+{
+    for (int i = 0; i < _this->num_displays; ++i) {
+        SDL_VideoDisplay *existing_display = _this->displays[i];
+        if (display->name && SDL_strcmp(existing_display->name, display->name) == 0) {
+            SDL_ResetFullscreenDisplayModes(existing_display);
+            for (int j = 0; j < display->num_fullscreen_modes; ++j) {
+                SDL_AddFullscreenDisplayMode(existing_display, &display->fullscreen_modes[j]);
+            }
+            SDL_SetDesktopDisplayMode(existing_display, &display->desktop_mode);
+            SDL_ResetFullscreenDisplayModes(display);
+            return true;
+        }
+    }
+    return SDL_AddVideoDisplay(display, false) != 0;
 }
 
 static bool WINRT_AddDisplaysForOutput(SDL_VideoDevice *_this, IDXGIAdapter1 *dxgiAdapter1, int outputIndex)
@@ -455,8 +472,9 @@ static bool WINRT_AddDisplaysForOutput(SDL_VideoDevice *_this, IDXGIAdapter1 *dx
         SDL_DisplayMode mode;
         SDL_zero(mode);
         display.name = SDL_strdup("Windows Simulator / Terminal Services Display");
-        mode.w = (dxgiOutputDesc.DesktopCoordinates.right - dxgiOutputDesc.DesktopCoordinates.left);
-        mode.h = (dxgiOutputDesc.DesktopCoordinates.bottom - dxgiOutputDesc.DesktopCoordinates.top);
+        mode.w = (int)SDL_floorf(WINRT_PHYSICAL_PIXELS_TO_DIPS(dxgiOutputDesc.DesktopCoordinates.right - dxgiOutputDesc.DesktopCoordinates.left));
+        mode.h = (int)SDL_floorf(WINRT_PHYSICAL_PIXELS_TO_DIPS(dxgiOutputDesc.DesktopCoordinates.bottom - dxgiOutputDesc.DesktopCoordinates.top));
+        mode.pixel_density = WINRT_DISPLAY_PROPERTY(LogicalDpi) / 96.0f;
         mode.format = D3D11_DXGIFormatToSDLPixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM);
         display.desktop_mode = mode;
     } else if (FAILED(hr)) {
@@ -492,7 +510,7 @@ static bool WINRT_AddDisplaysForOutput(SDL_VideoDevice *_this, IDXGIAdapter1 *dx
 
     WINRT_ApplyOutputSizeToDisplay(&display);
 
-    if (SDL_AddVideoDisplay(&display, false) == 0) {
+    if (!WINRT_AddDisplay(_this, &display)) {
         goto done;
     }
 
@@ -563,7 +581,7 @@ static bool WINRT_AddDisplaysForAdapter(SDL_VideoDevice *_this, IDXGIFactory2 *d
 
                 display.desktop_mode = mode;
                 WINRT_ApplyOutputSizeToDisplay(&display);
-                bool error = (SDL_AddVideoDisplay(&display, false) == 0);
+                bool error = !WINRT_AddDisplay(_this, &display);
                 if (display.name) {
                     SDL_free(display.name);
                 }
@@ -602,6 +620,7 @@ bool WINRT_InitModes(SDL_VideoDevice *_this)
         }
     }
 
+    dxgiFactory2->Release();
     return true;
 }
 

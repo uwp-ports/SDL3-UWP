@@ -192,6 +192,15 @@ void SDL_WinRTApp::OnOrientationChanged(DisplayInformation ^ sender, Object ^ ar
     WINRT_ProcessWindowSizeChange();
 }
 
+void SDL_WinRTApp::OnDpiChanged(DisplayInformation ^ sender, Object ^ args)
+{
+    SDL_VideoDevice *_this = SDL_GetVideoDevice();
+    if (_this && SDL_strcmp(_this->name, "winrt") == 0) {
+        WINRT_InitModes(_this);
+    }
+    WINRT_ProcessWindowSizeChange();
+}
+
 void SDL_WinRTApp::SetWindow(CoreWindow ^ window)
 {
 #if LOG_WINDOW_EVENTS == 1
@@ -253,6 +262,9 @@ void SDL_WinRTApp::SetWindow(CoreWindow ^ window)
 
     DisplayInformation::GetForCurrentView()->OrientationChanged +=
         ref new TypedEventHandler<Windows::Graphics::Display::DisplayInformation ^, Object ^>(this, &SDL_WinRTApp::OnOrientationChanged);
+
+    DisplayInformation::GetForCurrentView()->DpiChanged +=
+        ref new TypedEventHandler<Windows::Graphics::Display::DisplayInformation ^, Object ^>(this, &SDL_WinRTApp::OnDpiChanged);
 }
 
 void SDL_WinRTApp::Load(Platform::String ^ entryPoint)

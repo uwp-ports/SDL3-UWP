@@ -78,6 +78,7 @@ HWND WINRT_GetCoreWindowHandle(void);
 #ifdef __cplusplus_winrt
 extern "C" bool WINRT_TVOutputSizeOverridesActive(void);
 extern "C" void WINRT_TVOutputOverrideGetWindowSize(int *w, int *h);
+extern bool WINRT_InitModes(SDL_VideoDevice *_this);
 #endif
 
 // Display mode internals
