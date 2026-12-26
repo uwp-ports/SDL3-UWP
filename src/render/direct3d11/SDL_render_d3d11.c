@@ -905,11 +905,7 @@ static HRESULT D3D11_CreateSwapChain(SDL_Renderer *renderer, int w, int h)
     swapChainDesc.SampleDesc.Quality = 0;
     swapChainDesc.BufferUsage = DXGI_USAGE_RENDER_TARGET_OUTPUT;
     swapChainDesc.BufferCount = 2; // Use double-buffering to minimize latency.
-    if (WIN_IsWindows8OrGreater() && !usingXAML) {
-        swapChainDesc.Scaling = DXGI_SCALING_NONE;
-    } else {
-        swapChainDesc.Scaling = DXGI_SCALING_STRETCH;
-    }
+    swapChainDesc.Scaling = DXGI_SCALING_ASPECT_RATIO_STRETCH;
     if (SDL_GetWindowFlags(renderer->window) & SDL_WINDOW_TRANSPARENT) {
         swapChainDesc.Scaling = DXGI_SCALING_STRETCH;
         swapChainDesc.SwapEffect = DXGI_SWAP_EFFECT_DISCARD;
