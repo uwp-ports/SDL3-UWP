@@ -3548,11 +3548,7 @@ static bool D3D12_SetVSync(SDL_Renderer *renderer, const int vsync)
         data->presentFlags = 0;
     } else {
         data->syncInterval = 0;
-#ifdef SDL_PLATFORM_WINRT
-        data->presentFlags = 0;
-#else
         data->presentFlags = DXGI_PRESENT_ALLOW_TEARING;
-#endif
     }
     return true;
 }
