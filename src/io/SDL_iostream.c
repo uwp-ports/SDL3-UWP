@@ -128,7 +128,7 @@ static HANDLE SDLCALL windows_file_open(const char *filename, const char *mode)
         SDL_zero(extparams);
         extparams.dwSize = sizeof(extparams);
         extparams.dwFileAttributes = FILE_ATTRIBUTE_NORMAL;
-        h = CreateFile2(str,
+        h = CreateFile2FromAppW(str,
                         (w_right | r_right),
                         (w_right) ? 0 : FILE_SHARE_READ,
                         (must_exist | truncate | a_mode),

@@ -73,7 +73,12 @@ bool SDL_SYS_EnumerateDirectory(const char *path, SDL_EnumerateDirectoryCallback
         pattern[--patternlen] = '\0';  // chop off the '*' so we just have the dirname with a path separator.
 
         WIN32_FIND_DATAW entw;
+
+#ifndef SDL_PLATFORM_WINRT
         HANDLE dir = FindFirstFileExW(wpattern, FindExInfoStandard, &entw, FindExSearchNameMatch, NULL, 0);
+#else
+        HANDLE dir = FindFirstFileExFromAppW(wpattern, FindExInfoStandard, &entw, FindExSearchNameMatch, NULL, 0);
+#endif
         SDL_free(wpattern);
         if (dir == INVALID_HANDLE_VALUE) {
             SDL_free(pattern);
@@ -113,7 +118,11 @@ bool SDL_SYS_RemovePath(const char *path)
     }
 
     WIN32_FILE_ATTRIBUTE_DATA info;
+#ifndef SDL_PLATFORM_WINRT
     if (!GetFileAttributesExW(wpath, GetFileExInfoStandard, &info)) {
+#else
+    if (!GetFileAttributesExFromAppW(wpath, GetFileExInfoStandard, &info)) {
+#endif
         SDL_free(wpath);
         if (GetLastError() == ERROR_FILE_NOT_FOUND) {
             // Note that ERROR_PATH_NOT_FOUND means a parent dir is missing, and we consider that an error.
