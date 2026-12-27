@@ -23,6 +23,13 @@
 
 #if defined(SDL_FSOPS_WINDOWS)
 
+#ifdef SDL_PLATFORM_WINRT
+#define GET_FILE_ATTR GetFileAttributesExFromAppW
+#else
+#define GET_FILE_ATTR GetFileAttributesExW
+
+#endif
+
 /* * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * * */
 // System dependent filesystem routines
 
@@ -118,11 +125,7 @@ bool SDL_SYS_RemovePath(const char *path)
     }
 
     WIN32_FILE_ATTRIBUTE_DATA info;
-#ifndef SDL_PLATFORM_WINRT
-    if (!GetFileAttributesExW(wpath, GetFileExInfoStandard, &info)) {
-#else
-    if (!GetFileAttributesExFromAppW(wpath, GetFileExInfoStandard, &info)) {
-#endif
+    if (!GET_FILE_ATTR(wpath, GetFileExInfoStandard, &info)) {
         SDL_free(wpath);
         if (GetLastError() == ERROR_FILE_NOT_FOUND) {
             // Note that ERROR_PATH_NOT_FOUND means a parent dir is missing, and we consider that an error.
@@ -194,7 +197,7 @@ bool SDL_SYS_CreateDirectory(const char *path)
     DWORD rc = CreateDirectoryW(wpath, NULL);
     if (!rc && (GetLastError() == ERROR_ALREADY_EXISTS)) {
         WIN32_FILE_ATTRIBUTE_DATA winstat;
-        if (GetFileAttributesExW(wpath, GetFileExInfoStandard, &winstat)) {
+        if (GET_FILE_ATTR(wpath, GetFileExInfoStandard, &winstat)) {
             if (winstat.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) {
                 rc = 1;  // exists and is already a directory: cool.
             }
@@ -216,7 +219,7 @@ bool SDL_SYS_GetPathInfo(const char *path, SDL_PathInfo *info)
     }
 
     WIN32_FILE_ATTRIBUTE_DATA winstat;
-    const BOOL rc = GetFileAttributesExW(wpath, GetFileExInfoStandard, &winstat);
+    const BOOL rc = GET_FILE_ATTR(wpath, GetFileExInfoStandard, &winstat);
     SDL_free(wpath);
     if (!rc) {
         return WIN_SetError("Can't stat");
